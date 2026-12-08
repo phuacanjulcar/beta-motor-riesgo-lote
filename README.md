@@ -1,0 +1,119 @@
+# Motor de riesgo del lote: DEMO
+
+**SI605U Arquitectura Empresarial · UNI-FIIS · Grupo 03 · Caso Complejo Agroindustrial Beta (arándano)**
+
+Prototipo académico (no es para producción) de una web privada con machine learning que:
+
+1. **Detecta datos no confiables**: temperaturas o tiempos raros (reglas + Isolation Forest) → alerta.
+2. **Predice por pallet** la probabilidad de rechazo y el % de merma, con semáforo **VERDE / AMARILLO / ROJO** y las 3 razones principales en frases simples (SHAP).
+3. **Hereda el resultado del pallet a sus cajas** (genealogía lote → pallet → cajas → contenedor).
+4. **Bandeja de alertas:** Calidad revisa todas las alertas en una sola pantalla, las confirma o descarta y ve el historial de decisiones.
+5. **¿Dónde se pierde la fruta?:** el panel reparte la pérdida estimada por etapa y por fundo.
+6. **Trazabilidad:** indica en qué etapa (E1 a E7) está cada lote, con su origen (fundo) y su destino (mercado). Incluye un mapa de etapas y un mapa del Perú por fundo.
+
+> La demo tiene un "ahora" fijo (1 de diciembre de 2025, 12:00): los lotes cosechados en las últimas horas siguen en curso y se reparten entre las etapas; el resto ya fue despachado.
+
+> ⚠️ **TODOS LOS DATOS SON SINTÉTICOS.** Se generan con semilla fija a partir de reglas del caso (umbral de 45 min de corte a túnel, ~0,3 % de pérdida por hora antes de enfriar, pulpa objetivo de -0,5 °C a 0,5 °C, rechazo base de 3 % a 6 %). No representan operaciones reales de Beta.
+
+> **El sistema solo recomienda.** No existe un botón ni un endpoint para "liberar lote". Calidad solo puede **Confirmar** o **Descartar** una alerta, y se guarda el usuario y la hora (PR-06).
+
+> 📘 **¿Es nuevo en el proyecto?** Lea primero la [Guía del proyecto](docs/GUIA_DEL_PROYECTO.md): mapa de carpetas, diagramas de cómo se conecta todo, API, modelo de datos, recetas para hacer cambios y solución de problemas.
+
+## Requisitos
+
+- Docker con el plugin **Docker Compose v2** (`docker compose version` debe responder).
+  - En Ubuntu: `sudo apt install docker-compose-v2` y agregar su usuario al grupo docker (`sudo usermod -aG docker $USER`, luego cerrar sesión y volver a entrar).
+- ~3 GB libres para las imágenes. Solo se necesita internet la primera vez (para descargar imágenes y paquetes); después funciona sin conexión.
+
+## Levantar (un comando)
+
+```bash
+docker compose up --build
+```
+
+La primera vez tarda unos minutos (descarga e instalación). Al arrancar, la API crea las tablas, siembra los usuarios, genera los datos sintéticos, entrena los modelos y guarda las predicciones (~30 s). Cuando vea `Uvicorn running`, abra:
+
+- Web: <http://localhost:3000>
+- API (documentación interactiva): <http://localhost:8000/docs>
+- PostgreSQL: `localhost:5432` (base `beta`, usuario `beta`, clave `beta`)
+
+Variables de entorno (opcional, copie `.env.example` a `.env`): `DATABASE_URL`, `JWT_SECRET`.
+
+La web ya viene compilada en `web/dist` (así Docker no descarga Node ni paquetes npm). Si cambia el código de `web/src`, vuelva a compilarla antes de levantar: `cd web && npm install && npm run build`.
+
+Para empezar de cero (regenerar todo): `docker compose down -v && docker compose up --build`.
+
+## En Windows
+
+1. Instale **Docker Desktop** (https://www.docker.com/products/docker-desktop/) con la opción **WSL 2** activada y reinicie. La virtualización debe estar habilitada en la BIOS; si Docker Desktop no arranca, revise eso primero.
+2. Instale **Git for Windows** (https://git-scm.com/download/win).
+3. Abra Docker Desktop y espere a que diga *Engine running*.
+4. En **PowerShell**:
+   ```powershell
+   git clone https://github.com/USUARIO/beta-motor-riesgo-lote.git
+   cd beta-motor-riesgo-lote
+   docker compose up --build
+   ```
+5. Abra http://localhost:3000.
+
+Notas:
+- El repositorio fuerza saltos de línea LF (`.gitattributes`); no lo cambie, porque los archivos se copian a contenedores Linux.
+- Si aparece *port is already allocated* en el 5432, hay un PostgreSQL instalado en Windows: deténgalo desde *Servicios* o cambie en `docker-compose.yml` la línea `"5432:5432"` por `"5433:5432"`.
+- Para cambiar la web hace falta **Node.js 18 o superior**; después de editar `web\src` ejecute `cd web; npm install; npm run build` y suba también `web/dist`.
+
+## Usuarios de prueba
+
+Se crean automáticamente al levantar el sistema, iguales en cada copia del repositorio.
+
+| Cargo que representa | Usuario | Contraseña | Qué ve / puede hacer |
+|---|---|---|---|
+| Gerencia General | `gerencia` | `demo123` | Panel, lotes, etapas, mapa, modelo y botón **Recalcular** |
+| Jefatura de Calidad | `calidad` | `demo123` | Lotes, etapas, mapa y **Confirmar / Descartar** alertas |
+| Supervisión de Planta | `planta` | `demo123` | Lotes, etapas y mapa (solo lectura) |
+
+> Son credenciales de demo. Si publica la web con un enlace abierto a internet, cambie `JWT_SECRET` en `.env` y estas contraseñas.
+
+## Guion de demo (5 minutos)
+
+1. **(0:30) Contexto:** login como `gerencia`. En el aviso amarillo se lee que los datos son sintéticos. El pie fijo dice: "El sistema recomienda; la liberación del lote la decide Calidad."
+2. **(1:00) Panel:** % de pallets en riesgo, rechazo estimado frente a la meta de 2 % (y la línea base de 3 % a 6 %), merma estimada, alertas abiertas y gráficos por fundo (Olmos, Pacora, Jayanca, Ica). Debajo, **"¿Dónde se pierde la fruta?"**: la pérdida estimada por etapa (espera antes del túnel y cámara, más el descarte en selección), por fundo.
+3. **(0:45) DEMO-OK:** Lotes → chip `DEMO-OK`. Semáforo **VERDE**; razones: llegó al túnel en 30 min y pulpa en rango.
+4. **(0:45) DEMO-ESPERA:** semáforo **ROJO**; razón principal: "Esperó 120 min antes del túnel (umbral 45 min)". Muestre la genealogía: las 12 cajas heredan el rojo (clic en una caja → "hereda el resultado de su pallet").
+5. **(0:45) DEMO-FRIO:** semáforo **ROJO**; razón: "Pulpa promedio de 2,0 °C en cámara". En el gráfico, la línea queda sobre la franja verde objetivo.
+6. **(1:00) DEMO-SENSOR:** aviso **"Dato no confiable"**; en el gráfico hay puntos morados (sensor fijo en -4,8 °C). Salga y entre como `calidad`: se abre la **bandeja de Alertas**. Abra DEMO-SENSOR y pulse **Confirmar** con un comentario: queda registrado con usuario y hora. Entre como `planta`: no aparecen los botones (y la API responde 403).
+7. **(0:30) Etapas y Mapa:** en **Etapas** pulse una etapa (por ejemplo E3) para ver solo sus lotes. En **Mapa**, pase el cursor por un fundo: la ficha se eleva y muestra sus lotes en curso, etapas y destinos.
+8. **(0:15) Sobre el modelo:** "de cada 10 lotes rechazados, el modelo avisó de X", falsas alarmas por cada 100 lotes y error medio de merma. Comparación entre regresión logística y Random Forest.
+
+## Pruebas
+
+```bash
+docker compose run --rm api pytest -q api/tests
+```
+
+Las 4 pruebas (usan su propia base SQLite temporal):
+- los 4 casos DEMO dan el resultado esperado;
+- el pallet hereda su estado a sus cajas;
+- el rol `planta` no puede decidir alertas (403) y no existe una operación para "liberar";
+- trazabilidad: cada etapa aparece una sola vez en el detalle, el lote indica su etapa actual, origen y destino, y el mapa de etapas cuadra con la lista filtrada.
+
+## Estructura
+
+```
+data/   generador de datos sintéticos (semilla fija, 4 casos DEMO)
+ml/     variables, anomalías (reglas + Isolation Forest), modelos, SHAP y métricas
+api/    FastAPI + SQLAlchemy + JWT; bootstrap al iniciar; tests/
+web/    React + Vite + TypeScript + Tailwind + Recharts (nginx en Docker)
+db/     schema.sql (tablas en PostgreSQL)
+docs/   arquitectura.md y GUIA_DEL_PROYECTO.md (guía completa con diagramas)
+```
+
+Desarrollo sin Docker (opcional): `DATABASE_URL=sqlite:///./beta_demo.db python -m api.bootstrap && uvicorn api.main:app` y en `web/`: `npm install && npm run dev`.
+
+## Limitaciones
+
+- Datos **100 % sintéticos**: las métricas solo muestran que el flujo funciona, no la precisión real.
+- Modelo simple con 5 variables; umbrales del semáforo fijados a mano (ROJO ≥ 25 %, AMARILLO ≥ 8 %).
+- Cajas simplificadas (12 por pallet); sin integración con sensores ni con un ERP reales.
+- Login básico para la demo (sin gestión de usuarios ni HTTPS).
+
+**Siguiente paso:** un piloto con datos reales de un fundo, un túnel y una cámara para recalibrar el modelo y los umbrales con Calidad.

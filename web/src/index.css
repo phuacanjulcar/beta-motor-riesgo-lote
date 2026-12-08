@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .tarjeta { @apply bg-white rounded-xl border border-hoja-100 shadow-sm; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-50; }
+  .btn-primario { @apply btn bg-hoja-700 text-white hover:bg-hoja-800; }
+  .btn-sec { @apply btn border border-hoja-100 bg-white text-tinta hover:bg-hoja-50; }
+  .campo { @apply rounded-lg border border-hoja-100 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-hoja-600; }
+  .etiqueta { @apply text-xs font-semibold uppercase tracking-wide text-slate-500; }
+}
+
+/* Mapa del Perú: plano inclinado y fichas de fundo que se elevan en 3D al pasar el cursor */
+.mapa-escena { perspective: 1100px; }
+.mapa-plano { transform: rotateX(22deg); transform-style: preserve-3d; transform-origin: 50% 60%; }
+.ficha-3d {
+  position: absolute; transform: translate(-50%, -50%) translateZ(0); transform-style: preserve-3d;
+  min-width: 86px; padding: 6px 10px; border-radius: 10px; text-align: left;
+  background: #ffffff; color: #16241c; border: 1px solid #c9dccf;
+  /* grosor de la ficha: capas de sombra sólida apiladas */
+  box-shadow: 0 1px 0 #c9dccf, 0 2px 0 #c2d6c8, 0 3px 0 #bbd0c1, 0 4px 0 #b4cabb, 0 5px 8px rgba(22, 36, 28, 0.18);
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms ease;
+  cursor: pointer;
+}
+.ficha-3d:focus-visible { outline: 2px solid #245638; outline-offset: 3px; }
+.ficha-elevada {
+  transform: translate(-50%, -50%) translateZ(calc(var(--alto, 16px) * 2.5)) rotateX(-22deg) scale(1.12);
+  box-shadow: 0 1px 0 #c9dccf, 0 2px 0 #c2d6c8, 0 3px 0 #bbd0c1, 0 4px 0 #b4cabb, 0 5px 0 #adc4b4,
+    0 6px 0 #a6beae, 0 7px 0 #9fb8a7, 0 8px 0 #98b2a0, 0 calc(var(--alto, 16px) + 10px) 24px rgba(22, 36, 28, 0.35);
+  z-index: 5;
+}
+@media (prefers-reduced-motion: reduce) { .ficha-3d { transition: none; } }

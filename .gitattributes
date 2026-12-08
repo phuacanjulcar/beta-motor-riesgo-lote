@@ -1,0 +1,6 @@
+# Los archivos se copian a contenedores Linux: siempre con saltos de línea LF,
+# aunque se descarguen en Windows (evita errores de nginx, sh y Python por CRLF).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

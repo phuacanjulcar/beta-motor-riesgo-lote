@@ -1,0 +1,20 @@
+{
+  "0": "main.py",
+  "1": "package.json",
+  "2": "db",
+  "3": "modelo.py",
+  "4": "Guía del proyecto: Motor de riesgo del lote (AC-06)",
+  "5": "Detalle.tsx",
+  "6": "anomalias.py",
+  "7": "CLAUDE.md",
+  "8": "conftest.py",
+  "10": "compilerOptions",
+  "14": "Arquitectura de la demo",
+  "16": "schema.sql",
+  "17": "tailwindcss",
+  "18": "api/__init__.py",
+  "19": "tests/__init__.py",
+  "20": "data/__init__.py",
+  "21": "postcss.config.js",
+  "22": "vite-env.d.ts"
+}

@@ -17,6 +17,8 @@ Prototipo académico (no es para producción) de una web privada con machine lea
 
 > **El sistema solo recomienda.** No existe un botón ni un endpoint para "liberar lote". Calidad solo puede **Confirmar** o **Descartar** una alerta, y se guarda el usuario y la hora (PR-06).
 
+> 🤝 **¿Va a colaborar?** Lea [CONTRIBUTING.md](CONTRIBUTING.md): roles, cómo reportar con las plantillas, ramas y Pull Requests, y cómo medir cambios en el modelo.
+>
 > 📘 **¿Es nuevo en el proyecto?** Lea primero la [Guía del proyecto](docs/GUIA_DEL_PROYECTO.md): mapa de carpetas, diagramas de cómo se conecta todo, API, modelo de datos, recetas para hacer cambios y solución de problemas.
 
 ## Requisitos

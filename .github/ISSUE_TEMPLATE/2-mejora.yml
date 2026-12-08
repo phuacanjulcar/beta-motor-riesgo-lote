@@ -1,0 +1,42 @@
+name: Proponer una mejora
+description: Una idea para que la demo sea más clara, útil o completa.
+title: "[Mejora] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: ¿Qué problema o necesidad resuelve?
+      description: Piense en el usuario (gerencia, calidad o planta) o en la exposición.
+      placeholder: "Calidad no sabe cuántas alertas le quedan por revisar hoy…"
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: ¿Qué propone?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Web (pantallas)
+        - Modelo de machine learning
+        - Datos sintéticos
+        - API
+        - Documentación
+        - Instalación / Docker
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: ¿Hace falta para la exposición?
+      options:
+        - Sí, imprescindible
+        - Sería bueno
+        - Para después
+    validations:
+      required: true

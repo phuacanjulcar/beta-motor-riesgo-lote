@@ -1,0 +1,82 @@
+name: Reportar un error
+description: Algo no funciona como debería en la demo.
+title: "[Error] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por probar. Cuanto más concreto, más rápido se arregla.
+        **No pegue contraseñas reales ni tokens.**
+  - type: dropdown
+    id: pantalla
+    attributes:
+      label: ¿En qué pantalla?
+      options:
+        - Login
+        - Panel
+        - Lotes
+        - Detalle del lote
+        - Alertas
+        - Etapas
+        - Mapa
+        - Sobre el modelo
+        - Instalación / Docker
+        - Otra
+    validations:
+      required: true
+  - type: dropdown
+    id: usuario
+    attributes:
+      label: ¿Con qué usuario?
+      options:
+        - gerencia
+        - calidad
+        - planta
+        - No aplica (no había iniciado sesión)
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para que ocurra
+      description: Lo que hizo, en orden.
+      placeholder: |
+        1. Entré como calidad
+        2. Abrí Lotes y busqué DEMO-SENSOR
+        3. Pulsé Confirmar
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: ¿Qué esperaba que pasara?
+    validations:
+      required: true
+  - type: textarea
+    id: ocurrio
+    attributes:
+      label: ¿Qué pasó en cambio?
+      description: Pegue el mensaje de error o arrastre una captura de pantalla aquí.
+    validations:
+      required: true
+  - type: dropdown
+    id: dispositivo
+    attributes:
+      label: Dispositivo
+      options:
+        - PC (Windows)
+        - PC (Linux / Mac)
+        - Celular
+    validations:
+      required: true
+  - type: dropdown
+    id: gravedad
+    attributes:
+      label: ¿Qué tan grave es?
+      options:
+        - Bloquea la demo (no se puede mostrar)
+        - Molesta pero se puede seguir
+        - Detalle visual o de texto
+    validations:
+      required: true

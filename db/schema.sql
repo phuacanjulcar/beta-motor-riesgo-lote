@@ -57,13 +57,18 @@ CREATE TABLE codigo_sin_vincular (
 	kg FLOAT, 
 	observacion VARCHAR(300), 
 	estado VARCHAR(12) DEFAULT 'PENDIENTE' NOT NULL, 
+	resuelto_por VARCHAR(40), 
+	resuelto_en TIMESTAMP WITH TIME ZONE, 
+	lot_id_aprobado VARCHAR(40), 
+	confianza FLOAT, 
+	model_version VARCHAR(30), 
 	import_id VARCHAR(26), 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_codigo_sin_vincular_codigo_local ON codigo_sin_vincular (codigo_local);
 CREATE INDEX ix_codigo_sin_vincular_import_id ON codigo_sin_vincular (import_id);
+CREATE INDEX ix_codigo_sin_vincular_codigo_local ON codigo_sin_vincular (codigo_local);
 
 CREATE TABLE contenedor (
 	contenedor_id VARCHAR(30) NOT NULL, 
@@ -92,10 +97,10 @@ CREATE TABLE import_fila (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_import_fila_estado ON import_fila (estado);
-CREATE INDEX ix_import_fila_import_id ON import_fila (import_id);
 CREATE INDEX ix_import_fila_hoja ON import_fila (hoja);
 CREATE INDEX ix_import_fila_clave ON import_fila (clave);
+CREATE INDEX ix_import_fila_estado ON import_fila (estado);
+CREATE INDEX ix_import_fila_import_id ON import_fila (import_id);
 
 CREATE TABLE lote (
 	lot_id VARCHAR(40) NOT NULL, 
@@ -122,13 +127,13 @@ CREATE TABLE lote (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE UNIQUE INDEX ix_lote_alias_id ON lote (alias_id);
-CREATE INDEX ix_lote_tipo ON lote (tipo);
-CREATE INDEX ix_lote_fundo ON lote (fundo);
-CREATE INDEX ix_lote_etapa_actual ON lote (etapa_actual);
 CREATE INDEX ix_lote_fecha_creacion ON lote (fecha_creacion);
+CREATE INDEX ix_lote_etapa_actual ON lote (etapa_actual);
+CREATE INDEX ix_lote_tipo ON lote (tipo);
 CREATE INDEX ix_lote_codigo_local ON lote (codigo_local);
 CREATE INDEX ix_lote_import_id ON lote (import_id);
+CREATE UNIQUE INDEX ix_lote_alias_id ON lote (alias_id);
+CREATE INDEX ix_lote_fundo ON lote (fundo);
 
 CREATE TABLE alerta (
 	alerta_id SERIAL NOT NULL, 
@@ -143,8 +148,8 @@ CREATE TABLE alerta (
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
 );
 
-CREATE INDEX ix_alerta_lot_id ON alerta (lot_id);
 CREATE INDEX ix_alerta_estado ON alerta (estado);
+CREATE INDEX ix_alerta_lot_id ON alerta (lot_id);
 
 CREATE TABLE caja (
 	caja_id VARCHAR(40) NOT NULL, 
@@ -208,8 +213,8 @@ CREATE TABLE excepcion_operativa (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_excepcion_operativa_lot_id ON excepcion_operativa (lot_id);
 CREATE INDEX ix_excepcion_operativa_import_id ON excepcion_operativa (import_id);
+CREATE INDEX ix_excepcion_operativa_lot_id ON excepcion_operativa (lot_id);
 
 CREATE TABLE lectura_temperatura (
 	id SERIAL NOT NULL, 
@@ -232,8 +237,8 @@ CREATE TABLE lectura_temperatura (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_lectura_temperatura_lot_id ON lectura_temperatura (lot_id);
 CREATE INDEX ix_lectura_temperatura_import_id ON lectura_temperatura (import_id);
+CREATE INDEX ix_lectura_temperatura_lot_id ON lectura_temperatura (lot_id);
 
 CREATE TABLE prediccion (
 	lot_id VARCHAR(40) NOT NULL, 
@@ -263,8 +268,8 @@ CREATE TABLE referencia_local (
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
 );
 
-CREATE INDEX ix_referencia_local_lot_id ON referencia_local (lot_id);
 CREATE INDEX ix_referencia_local_codigo_local ON referencia_local (codigo_local);
+CREATE INDEX ix_referencia_local_lot_id ON referencia_local (lot_id);
 
 CREATE TABLE resultado_calidad (
 	id SERIAL NOT NULL, 
@@ -319,7 +324,7 @@ CREATE TABLE genealogia_lote (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_genealogia_lote_padre ON genealogia_lote (padre);
 CREATE INDEX ix_genealogia_lote_import_id ON genealogia_lote (import_id);
+CREATE INDEX ix_genealogia_lote_padre ON genealogia_lote (padre);
 CREATE INDEX ix_genealogia_lote_hijo ON genealogia_lote (hijo);
 

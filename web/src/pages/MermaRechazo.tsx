@@ -4,7 +4,8 @@ import { api } from "../api";
 // Fase 8 · KPI de merma y rechazo con una sola fórmula (GAP-B05). Solo lectura, sobre datos importados.
 interface Kpi {
   alcance: string; formulas: Record<string, string>; kg_cosechados: number; merma_kg: number; pct_merma: number; rechazo_kg: number; pct_rechazo: number;
-  lotes_rechazados: string[]; por_etapa: { etapa: string; merma_kg: number; pct: number }[]; por_tipo: { tipo: string; merma_kg: number; pct: number }[];
+  lotes_rechazados: string[]; por_etapa: { etapa: string; merma_kg: number; pct: number }[]; por_tipo: { tipo: string; nombre: string; etapas: string[]; merma_kg: number; pct: number }[];
+  fuera_de_etapa: { etapa: string; tipo: string; merma_kg: number }[];
   merma_sin_tipo_kg: number; matriz: Record<string, Record<string, number>>;
   por_fundo: { fundo: string; kg_cosechados: number; merma_kg: number; pct_merma: number; rechazo_kg: number; pct_rechazo: number }[];
   estimado: { rotulo: string; detalle: string };
@@ -38,7 +39,7 @@ export default function MermaRechazo() {
         <div className="tarjeta overflow-x-auto p-3">
           <h2 className="font-bold text-tinta">Por etapa (E1–E7) y tipo (M1–M4)</h2>
           <table className="mt-2 w-full text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500"><tr><th className="p-1">Etapa</th>{tipos.map((t) => <th key={t} className="p-1 text-right">{t}</th>)}<th className="p-1 text-right">Total kg</th><th className="p-1 text-right">%</th></tr></thead>
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="p-1">Etapa</th>{k.por_tipo.map((t) => <th key={t.tipo} className="p-1 text-right" title={`${t.nombre} (${t.etapas.join(", ")})`}>{t.tipo}</th>)}<th className="p-1 text-right">Total kg</th><th className="p-1 text-right">%</th></tr></thead>
             <tbody>
               {k.por_etapa.map((e) => (
                 <tr key={e.etapa} className="border-t border-slate-100">
@@ -53,7 +54,15 @@ export default function MermaRechazo() {
             </tbody>
           </table>
           {k.merma_sin_tipo_kg > 0 && <p className="mt-1 text-xs text-amber-700">{n(k.merma_sin_tipo_kg)} kg sin tipo válido.</p>}
-          <p className="mt-2 text-xs text-slate-500">Solo se muestran los códigos M1–M4: sus nombres no están definidos en las fuentes del proyecto.</p>
+          <ul className="mt-2 text-xs text-slate-600">
+            {k.por_tipo.map((t) => <li key={t.tipo}><strong>{t.tipo}</strong> {t.nombre} ({t.etapas.join(", ")}) · {n(t.merma_kg)} kg</li>)}
+          </ul>
+          <p className="text-xs text-slate-400">Fuente de los rótulos: A-06.</p>
+          {k.fuera_de_etapa.length > 0 && (
+            <p className="mt-1 text-xs text-amber-700">
+              Hallazgo: {k.fuera_de_etapa.map((f) => `${n(f.merma_kg)} kg de ${f.tipo} en ${f.etapa}`).join("; ")} — el tipo no corresponde a esa etapa según A-06. Se muestra tal como llegó, sin corregirlo.
+            </p>
+          )}
         </div>
 
         <div className="tarjeta overflow-x-auto p-3">

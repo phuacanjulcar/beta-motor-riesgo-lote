@@ -20,6 +20,13 @@ from api.models import EventoLote, GenealogiaLote, Lote
 SIN_ORIGEN = "sin origen (huérfano)"
 ETAPAS = [f"E{i}" for i in range(1, 8)]
 TIPOS = ["M1", "M2", "M3", "M4"]
+# Rótulos y etapa donde se origina cada tipo, según A-06.
+TIPO_INFO = {
+    "M1": dict(nombre="Pérdida de peso", etapas=["E1", "E2", "E5", "E6"]),
+    "M2": dict(nombre="Descarte por calibre o defectos", etapas=["E3"]),
+    "M3": dict(nombre="Retención por inocuidad", etapas=["E4"]),
+    "M4": dict(nombre="Rechazo o devolución en destino", etapas=["E7"]),
+}
 
 
 def _pct(x, d):
@@ -102,7 +109,9 @@ def kpi(s: Session) -> dict:
         kg_cosechados=round(kg_cosechados, 2), merma_kg=round(merma_kg, 2), pct_merma=_pct(merma_kg, kg_cosechados),
         rechazo_kg=round(rechazo_kg, 2), pct_rechazo=_pct(rechazo_kg, kg_cosechados), lotes_rechazados=contados,
         por_etapa=[dict(etapa=et, merma_kg=por_etapa[et], pct=_pct(por_etapa[et], kg_cosechados)) for et in ETAPAS],
-        por_tipo=[dict(tipo=t, merma_kg=por_tipo[t], pct=_pct(por_tipo[t], kg_cosechados)) for t in TIPOS], merma_sin_tipo_kg=sin_tipo,
+        por_tipo=[dict(tipo=t, nombre=TIPO_INFO[t]["nombre"], etapas=TIPO_INFO[t]["etapas"], merma_kg=por_tipo[t], pct=_pct(por_tipo[t], kg_cosechados)) for t in TIPOS],
+        merma_sin_tipo_kg=sin_tipo,
+        fuera_de_etapa=[dict(etapa=et, tipo=t, merma_kg=matriz[et][t]) for et in ETAPAS for t in TIPOS if matriz[et][t] and et not in TIPO_INFO[t]["etapas"]],
         matriz=matriz,
         por_fundo=[dict(fundo=f, kg_cosechados=round(cosecha_fundo.get(f, 0), 2), merma_kg=round(merma_fundo.get(f, 0), 2),
                         pct_merma=_pct(merma_fundo.get(f, 0), cosecha_fundo.get(f, 0)), rechazo_kg=round(rechazo_fundo.get(f, 0), 2),

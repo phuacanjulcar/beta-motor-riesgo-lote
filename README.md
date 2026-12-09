@@ -183,9 +183,18 @@ En la pantalla **Cadena de frío**, cada alerta abierta la cierran **STK-03 (usu
 - **Estado de la app = columna aparte** (no existe en el register): `atendida`, `con hallazgos` (los datos cargados incumplen el indicador), `fuera del alcance` (infraestructura: A03, T02, T03, T05, T07; decisión del Board: B03) o `sin datos`.
 - **Pantalla Brechas** (`GET /brechas`, todos los roles, solo lectura): cada GAP con su indicador calculado sobre lo cargado y la pantalla que lo atiende. Cada pantalla muestra «Brechas que atiende: GAP-…».
 - **Indicadores** (`GET /indicadores`): SM-01 historial de un lote (meta ≤ 35 min; se muestra el tiempo real medido en ms), SM-02 pallets con E1–E7 en su linaje (≥ 85 %), SM-03 hijos sin padre, SM-06 mermas con etapa y tipo (100 %). Usan los datos importados si los hay; si no, los sintéticos.
-- **Merma y rechazo** (`GET /kpi/merma`, pantalla *Merma y rechazo*): `% merma = Σ merma_kg ÷ Σ kg cosechados`; `% rechazo = kg de lotes RECHAZADO ÷ kg cosechados`. Por etapa E1–E7, por tipo M1–M4 y por fundo según el `kg_aportado` de la genealogía (un lote sin padre queda «sin origen»). Los nombres de M1–M4 no están definidos en las fuentes: solo se muestran los códigos.
+- **Merma y rechazo** (`GET /kpi/merma`, pantalla *Merma y rechazo*): `% merma = Σ merma_kg ÷ Σ kg cosechados`; `% rechazo = kg de lotes RECHAZADO ÷ kg cosechados`. Por etapa E1–E7, por tipo M1–M4 y por fundo según el `kg_aportado` de la genealogía (un lote sin padre queda «sin origen»). Tipos según A-06: M1 Pérdida de peso (E1, E2, E5, E6), M2 Descarte por calibre o defectos (E3), M3 Retención por inocuidad (E4), M4 Rechazo o devolución en destino (E7); si un evento trae un tipo que no corresponde a su etapa se muestra como hallazgo, sin corregirlo.
 - **«estimado [DE]»:** el reparto del Panel «¿Dónde se pierde la fruta?» (≈0,3 % por hora antes de enfriar) es un supuesto, no una medición; los datos sintéticos no traen `merma_kg`.
 - **No cambia la Calidad (PR-06):** estos endpoints no escriben nada.
+
+## Correspondencias con AI-M03 (Fase 9)
+
+- **Qué resuelve:** los códigos escritos a mano que llegan en la hoja `CodigosSinVincular` (sin `lot_id`). La pantalla **Correspondencias** (solo `data_steward`) muestra, para cada uno, hasta 3 lotes de cosecha candidatos con su confianza.
+- **AI-M03 es un método de similitud por reglas, no un modelo entrenado** (`ml/m03.py`, versión `AI-M03-reglas-v1`): normaliza el código (mayúsculas, sin espacios ni guiones), lo separa en prefijo de fundo · n.º de fundo · día-mes · secuencia y lo combina con fundo, kg, fecha y variedad. Solo se ofrecen candidatas con confianza ≥ 0,6; si ninguna llega, la pantalla dice «sin candidato confiable».
+- **Solo el Data Steward crea DO-07:** `POST /correspondencias/{id}/aprobar` (con el `lot_id` de una candidata propuesta) es la única ruta que crea una `ReferenciaLocal`, con `aprobado_por` y `aprobado_en`. `POST /correspondencias/{id}/ninguno` descarta el código sin crear nada. Una decisión no se cambia (409). Los demás roles reciben 403.
+- **Con el archivo de ejemplo:** los 6 códigos escritos a mano tienen su lote correcto en primer lugar; `OLM9-1014-J77` queda «sin candidato confiable».
+- **No cambia la Calidad (PR-06)** ni escribe en OT. Un lote ya aprobado no se vuelve a ofrecer a otro código.
+- Migración `0005` (auditoría de la decisión en `codigo_sin_vincular`).
 
 ## Estructura
 

@@ -235,6 +235,12 @@ class CodigoSinVincular(Base):  # candidatos a DO-07: los resuelve el Data Stewa
     kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     observacion: Mapped[str | None] = mapped_column(String(300), nullable=True)
     estado: Mapped[str] = mapped_column(String(12), default="PENDIENTE", server_default="PENDIENTE")  # PENDIENTE | APROBADO | RECHAZADO
+    # Fase 9: quién lo resolvió y qué sugería AI-M03 en ese momento (lot_id_aprobado solo si se aprobó una candidata)
+    resuelto_por: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    resuelto_en: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    lot_id_aprobado: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    confianza: Mapped[float | None] = mapped_column(Float, nullable=True)
+    model_version: Mapped[str | None] = mapped_column(String(30), nullable=True)
     import_id: Mapped[str | None] = mapped_column(ForeignKey("importacion.import_id"), index=True, nullable=True)  # Fase 2: qué importación lo creó
 
 

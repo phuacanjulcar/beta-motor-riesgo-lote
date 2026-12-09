@@ -14,12 +14,14 @@ import CalidadDato from "./pages/CalidadDato";
 import CadenaFrio from "./pages/CadenaFrio";
 import EstadoCalidadPagina from "./pages/EstadoCalidad";
 import Brechas from "./pages/Brechas";
+import Correspondencias from "./pages/Correspondencias";
 import MermaRechazo from "./pages/MermaRechazo";
 
 const TODOS = ["gerencia", "calidad", "planta", "data_steward"];
 const MENU = [
   { a: "/panel", t: "Panel", roles: ["gerencia"] },
   { a: "/importar", t: "Importar", roles: ["data_steward"] },
+  { a: "/correspondencias", t: "Correspondencias", roles: ["data_steward"] },
   { a: "/cadena-de-frio", t: "Cadena de frío", roles: TODOS },
   { a: "/brechas", t: "Brechas", roles: TODOS },
   { a: "/merma-rechazo", t: "Merma y rechazo", roles: TODOS },
@@ -93,6 +95,7 @@ export default function App() {
         <Routes>
           <Route path="/panel" element={sesion.rol === "gerencia" ? <Panel sesion={sesion} /> : <Navigate to="/lotes" />} />
           <Route path="/importar" element={sesion.rol === "data_steward" ? <Importar /> : <Navigate to={inicio} />} />
+          <Route path="/correspondencias" element={sesion.rol === "data_steward" ? <Correspondencias /> : <Navigate to={inicio} />} />
           <Route path="/cadena-de-frio" element={<CadenaFrio />} />
           <Route path="/brechas" element={<Brechas />} />
           <Route path="/merma-rechazo" element={<MermaRechazo />} />

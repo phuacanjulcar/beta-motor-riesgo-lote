@@ -1,7 +1,7 @@
 -- Esquema de la base (PostgreSQL). Generado desde api/models.py; se ejecuta al crear el contenedor db.
 -- Las migraciones (Alembic) viven en alembic/versions; al arrancar, la API marca esta base con la versión actual.
 -- Objetos de datos: DO-01 lote, DO-02 evento_lote, DO-03 genealogia_lote, DO-04 resultado_calidad, DO-05 lectura_temperatura,
--- DO-06 contenedor, DO-07 referencia_local, DO-08 alerta + excepcion_operativa; importacion e import_fila (Fase 2); lectura_score (Fase 6, AI-M02).
+-- DO-06 contenedor, DO-07 referencia_local, DO-08 alerta + excepcion_operativa; importacion e import_fila (Fase 2).
 
 CREATE TABLE importacion (
 	import_id VARCHAR(26) NOT NULL, 
@@ -92,10 +92,10 @@ CREATE TABLE import_fila (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
+CREATE INDEX ix_import_fila_estado ON import_fila (estado);
 CREATE INDEX ix_import_fila_import_id ON import_fila (import_id);
 CREATE INDEX ix_import_fila_hoja ON import_fila (hoja);
 CREATE INDEX ix_import_fila_clave ON import_fila (clave);
-CREATE INDEX ix_import_fila_estado ON import_fila (estado);
 
 CREATE TABLE lote (
 	lot_id VARCHAR(40) NOT NULL, 
@@ -124,11 +124,11 @@ CREATE TABLE lote (
 
 CREATE UNIQUE INDEX ix_lote_alias_id ON lote (alias_id);
 CREATE INDEX ix_lote_tipo ON lote (tipo);
-CREATE INDEX ix_lote_import_id ON lote (import_id);
 CREATE INDEX ix_lote_fundo ON lote (fundo);
 CREATE INDEX ix_lote_etapa_actual ON lote (etapa_actual);
 CREATE INDEX ix_lote_fecha_creacion ON lote (fecha_creacion);
 CREATE INDEX ix_lote_codigo_local ON lote (codigo_local);
+CREATE INDEX ix_lote_import_id ON lote (import_id);
 
 CREATE TABLE alerta (
 	alerta_id SERIAL NOT NULL, 
@@ -198,13 +198,18 @@ CREATE TABLE excepcion_operativa (
 	model_version VARCHAR(30), 
 	ml_anticipo_min FLOAT, 
 	lotes_presentes JSON, 
+	causa VARCHAR(20), 
+	cierre_comentario VARCHAR(300), 
+	cerrada_por VARCHAR(40), 
+	cerrada_rol VARCHAR(20), 
+	cerrada_en TIMESTAMP WITH TIME ZONE, 
 	PRIMARY KEY (excepcion_id), 
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id), 
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_excepcion_operativa_import_id ON excepcion_operativa (import_id);
 CREATE INDEX ix_excepcion_operativa_lot_id ON excepcion_operativa (lot_id);
+CREATE INDEX ix_excepcion_operativa_import_id ON excepcion_operativa (import_id);
 
 CREATE TABLE lectura_temperatura (
 	id SERIAL NOT NULL, 
@@ -227,8 +232,8 @@ CREATE TABLE lectura_temperatura (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_lectura_temperatura_import_id ON lectura_temperatura (import_id);
 CREATE INDEX ix_lectura_temperatura_lot_id ON lectura_temperatura (lot_id);
+CREATE INDEX ix_lectura_temperatura_import_id ON lectura_temperatura (import_id);
 
 CREATE TABLE prediccion (
 	lot_id VARCHAR(40) NOT NULL, 
@@ -258,8 +263,8 @@ CREATE TABLE referencia_local (
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
 );
 
-CREATE INDEX ix_referencia_local_codigo_local ON referencia_local (codigo_local);
 CREATE INDEX ix_referencia_local_lot_id ON referencia_local (lot_id);
+CREATE INDEX ix_referencia_local_codigo_local ON referencia_local (codigo_local);
 
 CREATE TABLE resultado_calidad (
 	id SERIAL NOT NULL, 
@@ -281,9 +286,9 @@ CREATE TABLE resultado_calidad (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_resultado_calidad_estado ON resultado_calidad (estado);
 CREATE INDEX ix_resultado_calidad_lot_id ON resultado_calidad (lot_id);
 CREATE INDEX ix_resultado_calidad_import_id ON resultado_calidad (import_id);
+CREATE INDEX ix_resultado_calidad_estado ON resultado_calidad (estado);
 
 CREATE TABLE decision_calidad (
 	id SERIAL NOT NULL, 

@@ -149,7 +149,7 @@ def test_ni_la_alerta_ni_ai_m02_cambian_el_estado_de_calidad(ejemplo):
 
 def test_las_rutas_de_frio_no_escriben_calidad(client):
     escritura = [(m, r.path) for r in client.app.routes for m in getattr(r, "methods", set()) if m in {"POST", "PUT", "PATCH", "DELETE"}]
-    assert [p for _, p in escritura if p.startswith("/frio")] == ["/frio/recalcular"]
+    assert sorted(p for _, p in escritura if p.startswith("/frio")) == ["/frio/alertas/{alerta_id}/cierre", "/frio/recalcular"]  # (el cierre es de la Fase 7)
     assert not [x for x in escritura if "calidad" in x[1].lower() and not x[1].startswith("/alertas")]
 
 
@@ -181,4 +181,4 @@ def test_http_importar_calcula_la_cadena_de_frio_y_la_pantalla_la_lee(c):
     assert client.get("/frio/alertas?tipo=PREFRIO_LENTO", headers=h).json()["total"] == 1
     assert client.post("/frio/recalcular", headers=h).status_code == 403  # planta no recalcula
     assert client.post("/frio/recalcular", headers=token(client, "calidad")).status_code == 200
-    assert client.get("/salud").json()["fase"] == 6
+    assert client.get("/salud").json()["fase"] >= 6

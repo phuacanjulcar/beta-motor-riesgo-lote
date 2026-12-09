@@ -204,6 +204,12 @@ class ExcepcionOperativa(Base):  # DO-08 registrada en planta (importada); las a
     model_version: Mapped[str | None] = mapped_column(String(30), nullable=True)
     ml_anticipo_min: Mapped[float | None] = mapped_column(Float, nullable=True)  # en la regla de umbral: cuántos min antes avisó AI-M02
     lotes_presentes: Mapped[list | None] = mapped_column(JSON, nullable=True)  # pallets en el punto durante el episodio (eventos E6/E7)
+    # Fase 7 · cierre de la alerta (la etiqueta): la cierran STK-03 (planta) o STK-04 (calidad); estado pasa de ABIERTA a CONFIRMADA/DESCARTADA
+    causa: Mapped[str | None] = mapped_column(String(20), nullable=True)  # COMPRESOR | PUERTA_ABIERTA | SENSOR | CARGA_CALIENTE | OTRO
+    cierre_comentario: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    cerrada_por: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    cerrada_rol: Mapped[str | None] = mapped_column(String(20), nullable=True)  # STK-03 | STK-04
+    cerrada_en: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class LecturaScore(Base):  # salida de AI-M02 (AC-07): un puntaje por punto e instante, con la versión del modelo

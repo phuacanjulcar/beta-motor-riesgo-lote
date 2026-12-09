@@ -24,7 +24,8 @@ ZONAS_UMBRAL = ("CAMARA", "CONTENEDOR")  # el túnel queda fuera a propósito
 TIPO_UMBRAL, TIPO_ANOMALIA, TIPO_PREFRIO = "UMBRAL_TEMPERATURA", "ANOMALIA_SUGERIDA", "PREFRIO_LENTO"
 ORIGENES_DERIVADOS = ("REGLA", "AI-M02")
 
-ESTADO_M02: dict = {"disponible": None, "version": m02.MODEL_VERSION, "error": None, "calculado_en": None}
+METODO_M02 = "método estadístico robusto (mediana y MAD), no un modelo entrenado"
+ESTADO_M02: dict = {"disponible": None, "version": m02.MODEL_VERSION, "metodo": METODO_M02, "error": None, "calculado_en": None}
 
 
 def zona_de(punto: str, zona: str | None) -> str:
@@ -154,13 +155,13 @@ def recalcular(s: Session) -> dict:
                     if 0 < d <= 12 * 60 and (anticipo is None or d < anticipo):
                         anticipo = d
                 alerta("ANOM", TIPO_ANOMALIA, "AI-M02", punto, zona, ep,
-                       f"AI-M02 sugiere una anomalía en {punto} desde {_lima(ep['inicio'])} (hora de Lima): la temperatura se separa de su "
+                       f"AI-M02 (método estadístico robusto) sugiere una anomalía en {punto} desde {_lima(ep['inicio'])} (hora de Lima): la temperatura se separa de su "
                        f"referencia previa ({ep['base']:.1f} °C) con puntaje {ep['score_max']:.1f}. Es una sugerencia; no cambia el estado de Calidad.",
                        model_version=m02.MODEL_VERSION)
         for c in m02.prefrio_lento(tuneles):
             ep = dict(inicio=c["inicio"], alertado_en=c["t90"], fin=None, valor_max=c["pico"])
             alerta("PREF", TIPO_PREFRIO, "AI-M02", c["punto"], "TUNEL", ep,
-                   f"Pre-enfriamiento lento en {c['punto']}: la carga de {_lima(c['inicio'])} (hora de Lima) estaba a {c['a90']:.1f} °C a los "
+                   f"AI-M02 (método estadístico robusto) · pre-enfriamiento lento en {c['punto']}: la carga de {_lima(c['inicio'])} (hora de Lima) estaba a {c['a90']:.1f} °C a los "
                    f"{m02.MIN_PREFRIO} min; lo típico es {c['tipico']:.1f} °C (+{c['exceso']:.1f} °C).", model_version=m02.MODEL_VERSION)
         ESTADO_M02.update(disponible=True, error=None)
     except Exception as e:  # noqa: BLE001 — AI-M02 nunca detiene la regla

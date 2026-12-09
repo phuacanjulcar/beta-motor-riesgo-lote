@@ -30,6 +30,15 @@ export default function Modelo() {
       </div>
       <AvisoSintetico />
 
+      <div className="tarjeta space-y-1 p-4 text-sm text-slate-700">
+        <h2 className="font-bold text-tinta">AI-M02 · cadena de frío (importada)</h2>
+        <p>
+          AI-M02 es un <strong>método estadístico robusto</strong> (mediana y MAD sobre la propia serie de cada punto), <strong>no un modelo entrenado</strong>:
+          no aprende de etiquetas ni de datos históricos. Sugiere anomalías y pre-enfriamiento lento; la <strong>regla de umbral</strong> (&gt; 2,0 °C durante ≥ 15 min en cámara y
+          contenedor) es independiente y siempre está activa. Las etiquetas de STK-03/STK-04 solo miden qué tan útiles son sus avisos.
+        </p>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="tarjeta p-4">
           <div className="etiqueta">Detección de rechazos</div>

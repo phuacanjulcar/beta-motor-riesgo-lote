@@ -13,7 +13,13 @@ interface Alerta {
   alerta_id: string; tipo: string; origen: string; punto: string; zona: string; alertado_en: string; inicio: string; fin: string | null;
   valor_max: number | null; explicacion: string; model_version: string | null; estado: string; ml_anticipo_min: number | null;
   lotes_presentes: { lot_id: string; codigo_local: string | null; alias_id: string | null }[];
+  cierre: { resultado: string; causa: string; comentario: string | null; cerrada_por: string; rol: string; cerrada_en: string } | null;
 }
+interface Precision { confirmadas: number; descartadas: number; abiertas: number; total: number; precision: number | null;
+  por_origen: Record<string, { confirmadas: number; descartadas: number; precision: number | null }> }
+const CAUSAS: Record<string, string> = { COMPRESOR: "Compresor", PUERTA_ABIERTA: "Puerta abierta", SENSOR: "Sensor", CARGA_CALIENTE: "Carga caliente", OTRO: "Otro" };
+const BASE = import.meta.env.VITE_API_URL || "/api";
+const pctp = (x: number | null) => (x === null ? "—" : `${(100 * x).toFixed(0)} %`);
 interface Serie {
   punto: string; zona: string; umbral_c: number | null; umbral_min: number; m02: Estado; nota: string; alertas: Alerta[];
   sensores: { equipo: string; lecturas: { t: string; v: number | null; marcas: string[] }[] }[];
@@ -34,6 +40,31 @@ export default function CadenaFrio() {
   const [error, setError] = useState("");
   const rol = leerSesion()?.rol;
   const [recalculando, setRecalculando] = useState(false);
+  const [prec, setPrec] = useState<Precision | null>(null);
+  const [form, setForm] = useState<Record<string, { causa: string; comentario: string }>>({});
+  const puedeCerrar = rol === "planta" || rol === "calidad";
+  const cargarPrecision = () => api<Precision>("/frio/precision").then(setPrec).catch(() => undefined);
+  useEffect(() => { cargarPrecision(); }, []);
+
+  async function cerrar(a: Alerta, resultado: "CONFIRMADA" | "DESCARTADA") {
+    const f = form[a.alerta_id] ?? { causa: "", comentario: "" };
+    if (!f.causa) return setError("Elija la causa antes de cerrar la alerta");
+    if (!window.confirm(`¿${resultado === "CONFIRMADA" ? "Confirmar" : "Descartar"} esta alerta? Queda registrada con su usuario y hora y no se puede cambiar. No cambia el estado de Calidad de ningún lote.`)) return;
+    setError("");
+    try {
+      await api(`/frio/alertas/${encodeURIComponent(a.alerta_id)}/cierre`, { method: "POST", body: JSON.stringify({ resultado, causa: f.causa, comentario: f.comentario || null }) });
+      setSerie(await api<Serie>(`/frio/serie?punto=${encodeURIComponent(sel)}`));
+      cargarPuntos(); cargarPrecision();
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  async function exportar(formato: "csv" | "xlsx", solo: "etiquetas" | "alertas") {
+    const r = await fetch(`${BASE}/frio/export?formato=${formato}&solo=${solo}`, { headers: { Authorization: `Bearer ${leerSesion()?.token}` } });
+    if (!r.ok) return setError("No se pudo exportar");
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await r.blob()), download: `frio_${solo}.${formato}` });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
 
   const cargarPuntos = () => api<{ items: Punto[]; m02: Estado }>("/frio/puntos").then((d) => {
     setPuntos(d.items); setM02(d.m02);
@@ -69,14 +100,28 @@ export default function CadenaFrio() {
       </div>
       <p className="rounded-lg bg-hoja-50 px-3 py-2 text-sm text-slate-700">
         La <strong>regla de umbral</strong> (más de 2,0 °C durante ≥ 15 min) se aplica solo en <strong>cámara y contenedor</strong>, nunca en el túnel, y siempre está activa.
-        <strong> AI-M02</strong> sugiere anomalías y pre-enfriamiento lento. Ni una ni otro cambian el estado de Calidad ni ponen un lote en HOLD.
+        <strong> AI-M02</strong> es un <strong>método estadístico robusto</strong> (mediana y MAD), <strong>no un modelo entrenado</strong>: sugiere anomalías y pre-enfriamiento lento.
+        Ni la regla ni AI-M02 cambian el estado de Calidad ni ponen un lote en HOLD.
       </p>
       {m02 && !m02.disponible && (
         <p className="rounded-lg border-2 border-ambar-fg bg-ambar-bg px-3 py-2 text-sm font-semibold text-ambar-fg">
-          Modelo no disponible (AI-M02): la regla de umbral sigue activa y sus alertas se muestran igual.{m02.error ? ` Detalle: ${m02.error}` : ""}
+          AI-M02 (método estadístico) no disponible: la regla de umbral sigue activa y sus alertas se muestran igual.{m02.error ? ` Detalle: ${m02.error}` : ""}
         </p>
       )}
       {error && <p className="rounded-lg bg-rojo-bg px-3 py-2 text-sm text-rojo-fg">{error}</p>}
+
+      {prec && (
+        <div className="tarjeta flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-sm">
+          <span title="confirmadas ÷ (confirmadas + descartadas)"><span className="etiqueta">Precisión de las alertas</span> <strong className="text-xl text-tinta">{pctp(prec.precision)}</strong></span>
+          <span className="text-slate-600">{prec.confirmadas} confirmadas · {prec.descartadas} descartadas · {prec.abiertas} abiertas</span>
+          <span className="text-xs text-slate-500">Regla {pctp(prec.por_origen.REGLA?.precision ?? null)} · AI-M02 {pctp(prec.por_origen["AI-M02"]?.precision ?? null)}</span>
+          <span className="ml-auto flex flex-wrap gap-2">
+            <button className="btn-sec px-3 py-1" onClick={() => exportar("csv", "etiquetas")}>Etiquetas CSV</button>
+            <button className="btn-sec px-3 py-1" onClick={() => exportar("xlsx", "etiquetas")}>Etiquetas XLSX</button>
+            <button className="btn-sec px-3 py-1" onClick={() => exportar("xlsx", "alertas")}>Alertas XLSX</button>
+          </span>
+        </div>
+      )}
 
       <div className="tarjeta flex flex-wrap items-center gap-3 p-3">
         <label className="text-sm text-slate-700">Punto
@@ -133,6 +178,24 @@ export default function CadenaFrio() {
                   {a.ml_anticipo_min != null && <span className="rounded-full bg-hoja-50 px-2.5 py-0.5 text-xs font-semibold text-hoja-800">ML anticipó {Math.round(a.ml_anticipo_min)} min</span>}
                 </div>
                 <p className="text-slate-700">{a.explicacion}</p>
+                {a.cierre && (
+                  <p className="rounded-lg bg-hoja-50 px-3 py-1.5 text-xs text-hoja-800">
+                    <strong>{a.cierre.resultado}</strong> · causa {CAUSAS[a.cierre.causa] ?? a.cierre.causa}{a.cierre.comentario ? ` · «${a.cierre.comentario}»` : ""} · {a.cierre.cerrada_por} ({a.cierre.rol}) · {fecha(a.cierre.cerrada_en)}
+                  </p>
+                )}
+                {!a.cierre && puedeCerrar && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hoja-100 p-2">
+                    <select className="campo" aria-label="Causa" value={form[a.alerta_id]?.causa ?? ""} onChange={(e) => setForm({ ...form, [a.alerta_id]: { comentario: form[a.alerta_id]?.comentario ?? "", causa: e.target.value } })}>
+                      <option value="">Causa…</option>
+                      {Object.entries(CAUSAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                    <input className="campo min-w-[12rem] flex-1" placeholder={form[a.alerta_id]?.causa === "OTRO" ? "Comentario (obligatorio)" : "Comentario (opcional)"} value={form[a.alerta_id]?.comentario ?? ""}
+                      onChange={(e) => setForm({ ...form, [a.alerta_id]: { causa: form[a.alerta_id]?.causa ?? "", comentario: e.target.value } })} />
+                    <button className="btn-primario px-3 py-1" onClick={() => cerrar(a, "CONFIRMADA")}>Confirmar</button>
+                    <button className="btn-sec px-3 py-1" onClick={() => cerrar(a, "DESCARTADA")}>Descartar</button>
+                  </div>
+                )}
+                {!a.cierre && !puedeCerrar && <p className="text-xs text-slate-500">Solo planta (STK-03) o calidad (STK-04) cierran alertas de frío.</p>}
                 {a.lotes_presentes.length > 0 && (
                   <p className="text-xs text-slate-500">Pallets presentes en el punto: {a.lotes_presentes.map((l, i) => (
                     <span key={l.lot_id}>{i ? ", " : ""}<Link className="text-arandano-700 underline" to={`/lotes/${l.lot_id}`}>{l.codigo_local || l.alias_id || l.lot_id}</Link></span>))}.

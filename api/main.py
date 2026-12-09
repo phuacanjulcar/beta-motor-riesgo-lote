@@ -480,7 +480,7 @@ def recalcular_modelo(s: Session = Depends(get_session), _u=Depends(requiere("ge
 
 @app.get("/salud")
 def salud():
-    return {"ok": True, "fase": 6}
+    return {"ok": True, "fase": 7}
 
 
 # Fase 2: importación de la plantilla de captura diaria (GAP-A01, GAP-T08)

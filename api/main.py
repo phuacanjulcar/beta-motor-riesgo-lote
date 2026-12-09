@@ -229,8 +229,8 @@ def _detalle(lot_id: str, s: Session) -> dict:
     cajas = list(s.scalars(select(Caja).where(Caja.pallet_id == pallet_id).order_by(Caja.caja_id)))
     cont = s.get(Contenedor, lote.contenedor_id) if lote.contenedor_id else None
 
-    lec = pd.read_sql(select(LecturaTemperatura.lot_id, LecturaTemperatura.equipo, LecturaTemperatura.punto,
-                             LecturaTemperatura.valor, LecturaTemperatura.fecha_hora, LecturaTemperatura.estado)
+    lec = pd.read_sql(select(LecturaTemperatura.lot_id, LecturaTemperatura.equipo_id.label("equipo"), LecturaTemperatura.punto,
+                             LecturaTemperatura.valor_c.label("valor"), LecturaTemperatura.ocurrido_en.label("fecha_hora"), LecturaTemperatura.estado)
                       .where(LecturaTemperatura.lot_id == pallet_id), engine)
     lecturas = []
     if len(lec):
@@ -480,7 +480,7 @@ def recalcular_modelo(s: Session = Depends(get_session), _u=Depends(requiere("ge
 
 @app.get("/salud")
 def salud():
-    return {"ok": True}
+    return {"ok": True, "fase": 6}
 
 
 # Fase 2: importación de la plantilla de captura diaria (GAP-A01, GAP-T08)
@@ -497,3 +497,8 @@ app.include_router(router_dq)
 from api.rutas_traza import router as router_traza  # noqa: E402
 
 app.include_router(router_traza)
+
+# Fase 6: cadena de frío (AI-M01, AI-M02, regla de umbral)
+from api.rutas_frio import router as router_frio  # noqa: E402
+
+app.include_router(router_frio)

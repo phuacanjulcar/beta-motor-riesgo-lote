@@ -497,7 +497,7 @@ class _Carga:
             existia = False
             if rid in ex and not any(x["bloquea"] for x in h):
                 e = ex[rid]
-                if (e.equipo, e.valor, e.fecha_hora) == (v["equipo_id"], valor, f):
+                if (e.equipo_id, e.valor_c, e.ocurrido_en) == (v["equipo_id"], valor, f):
                     existia = True
                 else:
                     h.append(_h("DQ-05", f"{rid} ya existe con otros datos; no se sobrescribe", True))
@@ -506,8 +506,8 @@ class _Carga:
             if not any(x["bloquea"] for x in h) and not existia:
                 estado = "SIN_DATO" if valor is None else "FUERA_RANGO" if (valor < -5 or valor > 40) else "OK"
                 self.nuevo["lectura"].append(dict(
-                    reading_id=rid, lot_id=None, equipo=v["equipo_id"], tipo_equipo=v.get("tipo_equipo"),
-                    punto=v.get("punto") or (zona or "SIN PUNTO"), zona=zona, contenedor_id=cont, valor=valor, fecha_hora=f,
+                    reading_id=rid, lot_id=None, equipo_id=v["equipo_id"], tipo_equipo=v.get("tipo_equipo"),
+                    punto=v.get("punto") or (zona or "SIN PUNTO"), zona=zona, contenedor_id=cont, valor_c=valor, ocurrido_en=f,
                     estado=estado, hora_sin_zona=sin_zona, import_id=self.import_id))
             self.reg("Lecturas", n, rid, v, h, existia)
 

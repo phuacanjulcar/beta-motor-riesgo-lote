@@ -11,12 +11,14 @@ import MapaPeru from "./pages/MapaPeru";
 import Alertas from "./pages/Alertas";
 import Importar from "./pages/Importar";
 import CalidadDato from "./pages/CalidadDato";
+import CadenaFrio from "./pages/CadenaFrio";
 import EstadoCalidadPagina from "./pages/EstadoCalidad";
 
 const TODOS = ["gerencia", "calidad", "planta", "data_steward"];
 const MENU = [
   { a: "/panel", t: "Panel", roles: ["gerencia"] },
   { a: "/importar", t: "Importar", roles: ["data_steward"] },
+  { a: "/cadena-de-frio", t: "Cadena de frío", roles: TODOS },
   { a: "/estado-calidad", t: "Estado de Calidad", roles: TODOS },
   { a: "/calidad-del-dato", t: "Calidad del dato", roles: TODOS },
   { a: "/lotes", t: "Lotes", roles: TODOS },
@@ -87,6 +89,7 @@ export default function App() {
         <Routes>
           <Route path="/panel" element={sesion.rol === "gerencia" ? <Panel sesion={sesion} /> : <Navigate to="/lotes" />} />
           <Route path="/importar" element={sesion.rol === "data_steward" ? <Importar /> : <Navigate to={inicio} />} />
+          <Route path="/cadena-de-frio" element={<CadenaFrio />} />
           <Route path="/estado-calidad" element={<EstadoCalidadPagina />} />
           <Route path="/calidad-del-dato" element={<CalidadDato />} />
           <Route path="/lotes" element={<Lotes />} />

@@ -55,12 +55,12 @@ def _minutos_sobre_umbral(serie: list[tuple]) -> float:
 
 
 def _tramo(zona, punto, desde, hasta, lecs, fuente) -> dict:
-    validas = [l for l in lecs if l.valor is not None and l.estado == "OK"]
+    validas = [l for l in lecs if l.valor_c is not None and l.estado == "OK"]
     return dict(
         zona=zona, punto=punto, desde=desde, hasta=hasta, fuente=fuente, lecturas=len(lecs), validas=len(validas),
-        minimo=min((l.valor for l in validas), default=None), maximo=max((l.valor for l in validas), default=None),
-        minutos_sobre_umbral=_minutos_sobre_umbral([(l.fecha_hora, l.valor) for l in validas]) if validas else None,
-        umbral_c=UMBRAL_C, equipos=sorted({l.equipo for l in lecs}), hora_sin_zona=sum(1 for l in lecs if l.hora_sin_zona))
+        minimo=min((l.valor_c for l in validas), default=None), maximo=max((l.valor_c for l in validas), default=None),
+        minutos_sobre_umbral=_minutos_sobre_umbral([(l.ocurrido_en, l.valor_c) for l in validas]) if validas else None,
+        umbral_c=UMBRAL_C, equipos=sorted({l.equipo_id for l in lecs}), hora_sin_zona=sum(1 for l in lecs if l.hora_sin_zona))
 
 
 def _zona_del_evento(e: EventoLote) -> str | None:
@@ -76,25 +76,25 @@ def _zona_del_evento(e: EventoLote) -> str | None:
 
 def cadena_frio_pallet(s: Session, p: Lote) -> dict:
     """Recorrido en frío de un pallet: túnel → cámara → contenedor (mín, máx, minutos sobre el umbral) y sus alertas."""
-    propias = s.scalars(select(LecturaTemperatura).where(LecturaTemperatura.lot_id == p.lot_id).order_by(LecturaTemperatura.fecha_hora)).all()
+    propias = s.scalars(select(LecturaTemperatura).where(LecturaTemperatura.lot_id == p.lot_id).order_by(LecturaTemperatura.ocurrido_en)).all()
     tramos = []
     if propias:  # datos con lote asignado (sintéticos): una lectura ya sabe de qué pallet es
         for zona in ("TUNEL", "CAMARA", "CONTENEDOR"):
             ls = [l for l in propias if (l.zona or l.punto) == zona]
             if ls:
-                tramos.append(_tramo(zona, ls[0].punto, ls[0].fecha_hora, ls[-1].fecha_hora, ls, "lecturas con lote"))
+                tramos.append(_tramo(zona, ls[0].punto, ls[0].ocurrido_en, ls[-1].ocurrido_en, ls, "lecturas con lote"))
     else:  # lecturas importadas: no traen lote; se deduce por los eventos de túnel/cámara/contenedor del pallet [DE]
         evs = s.scalars(select(EventoLote).where(EventoLote.lot_id == p.lot_id, EventoLote.etapa.in_(("E6", "E7")))
                         .order_by(EventoLote.ocurrido_en)).all()
         zonas = [(e, z) for e in evs if (z := _zona_del_evento(e))]
         for i, (e, zona) in enumerate(zonas):
             fin = zonas[i + 1][0].ocurrido_en if i + 1 < len(zonas) and zona != "CONTENEDOR" else None
-            q = select(LecturaTemperatura).where(LecturaTemperatura.fecha_hora >= e.ocurrido_en)
+            q = select(LecturaTemperatura).where(LecturaTemperatura.ocurrido_en >= e.ocurrido_en)
             q = q.where(LecturaTemperatura.contenedor_id == e.contenedor_id) if zona == "CONTENEDOR" else q.where(LecturaTemperatura.punto == e.punto)
             if fin is not None:
-                q = q.where(LecturaTemperatura.fecha_hora < fin)
-            ls = s.scalars(q.order_by(LecturaTemperatura.fecha_hora)).all()
-            tramos.append(_tramo(zona, e.contenedor_id if zona == "CONTENEDOR" else e.punto, e.ocurrido_en, fin or (ls[-1].fecha_hora if ls else None),
+                q = q.where(LecturaTemperatura.ocurrido_en < fin)
+            ls = s.scalars(q.order_by(LecturaTemperatura.ocurrido_en)).all()
+            tramos.append(_tramo(zona, e.contenedor_id if zona == "CONTENEDOR" else e.punto, e.ocurrido_en, fin or (ls[-1].ocurrido_en if ls else None),
                                  ls, "deducido de los eventos E6/E7 [DE]"))
     alertas = [dict(tipo=a.tipo, origen=a.origen, descripcion=a.descripcion, fecha_hora=a.fecha_hora, estado=a.estado)
                for a in s.scalars(select(Alerta).where(Alerta.lot_id == p.lot_id).order_by(Alerta.alerta_id))]

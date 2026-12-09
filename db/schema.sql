@@ -1,7 +1,7 @@
 -- Esquema de la base (PostgreSQL). Generado desde api/models.py; se ejecuta al crear el contenedor db.
 -- Las migraciones (Alembic) viven en alembic/versions; al arrancar, la API marca esta base con la versión actual.
 -- Objetos de datos: DO-01 lote, DO-02 evento_lote, DO-03 genealogia_lote, DO-04 resultado_calidad, DO-05 lectura_temperatura,
--- DO-06 contenedor, DO-07 referencia_local, DO-08 alerta + excepcion_operativa; importacion e import_fila (Fase 2).
+-- DO-06 contenedor, DO-07 referencia_local, DO-08 alerta + excepcion_operativa; importacion e import_fila (Fase 2); lectura_score (Fase 6, AI-M02).
 
 CREATE TABLE importacion (
 	import_id VARCHAR(26) NOT NULL, 
@@ -15,6 +15,20 @@ CREATE TABLE importacion (
 );
 
 CREATE INDEX ix_importacion_sha256 ON importacion (sha256);
+
+CREATE TABLE lectura_score (
+	id SERIAL NOT NULL, 
+	punto VARCHAR(40) NOT NULL, 
+	instante TIMESTAMP WITH TIME ZONE NOT NULL, 
+	valor_c FLOAT, 
+	base_c FLOAT, 
+	score FLOAT, 
+	model_version VARCHAR(30) NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_lectura_score UNIQUE (punto, instante, model_version)
+);
+
+CREATE INDEX ix_lectura_score_punto ON lectura_score (punto);
 
 CREATE TABLE modelo_version (
 	id SERIAL NOT NULL, 
@@ -78,8 +92,8 @@ CREATE TABLE import_fila (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_import_fila_hoja ON import_fila (hoja);
 CREATE INDEX ix_import_fila_import_id ON import_fila (import_id);
+CREATE INDEX ix_import_fila_hoja ON import_fila (hoja);
 CREATE INDEX ix_import_fila_clave ON import_fila (clave);
 CREATE INDEX ix_import_fila_estado ON import_fila (estado);
 
@@ -110,11 +124,11 @@ CREATE TABLE lote (
 
 CREATE UNIQUE INDEX ix_lote_alias_id ON lote (alias_id);
 CREATE INDEX ix_lote_tipo ON lote (tipo);
+CREATE INDEX ix_lote_import_id ON lote (import_id);
 CREATE INDEX ix_lote_fundo ON lote (fundo);
 CREATE INDEX ix_lote_etapa_actual ON lote (etapa_actual);
 CREATE INDEX ix_lote_fecha_creacion ON lote (fecha_creacion);
 CREATE INDEX ix_lote_codigo_local ON lote (codigo_local);
-CREATE INDEX ix_lote_import_id ON lote (import_id);
 
 CREATE TABLE alerta (
 	alerta_id SERIAL NOT NULL, 
@@ -176,6 +190,14 @@ CREATE TABLE excepcion_operativa (
 	estado VARCHAR(12), 
 	detalle VARCHAR(300), 
 	import_id VARCHAR(26), 
+	origen VARCHAR(12), 
+	zona VARCHAR(12), 
+	inicio TIMESTAMP WITH TIME ZONE, 
+	fin TIMESTAMP WITH TIME ZONE, 
+	valor_max FLOAT, 
+	model_version VARCHAR(30), 
+	ml_anticipo_min FLOAT, 
+	lotes_presentes JSON, 
 	PRIMARY KEY (excepcion_id), 
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id), 
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
@@ -188,13 +210,13 @@ CREATE TABLE lectura_temperatura (
 	id SERIAL NOT NULL, 
 	reading_id VARCHAR(30), 
 	lot_id VARCHAR(40), 
-	equipo VARCHAR(40) NOT NULL, 
+	equipo_id VARCHAR(40) NOT NULL, 
 	tipo_equipo VARCHAR(30), 
 	punto VARCHAR(40) NOT NULL, 
 	zona VARCHAR(12), 
 	contenedor_id VARCHAR(30), 
-	valor FLOAT, 
-	fecha_hora TIMESTAMP WITH TIME ZONE NOT NULL, 
+	valor_c FLOAT, 
+	ocurrido_en TIMESTAMP WITH TIME ZONE NOT NULL, 
 	estado VARCHAR(12) NOT NULL, 
 	hora_sin_zona BOOLEAN DEFAULT 'false' NOT NULL, 
 	import_id VARCHAR(26), 
@@ -221,8 +243,8 @@ CREATE TABLE prediccion (
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
 );
 
-CREATE INDEX ix_prediccion_semaforo ON prediccion (semaforo);
 CREATE INDEX ix_prediccion_prob_rechazo ON prediccion (prob_rechazo);
+CREATE INDEX ix_prediccion_semaforo ON prediccion (semaforo);
 
 CREATE TABLE referencia_local (
 	id SERIAL NOT NULL, 
@@ -260,8 +282,8 @@ CREATE TABLE resultado_calidad (
 );
 
 CREATE INDEX ix_resultado_calidad_estado ON resultado_calidad (estado);
-CREATE INDEX ix_resultado_calidad_import_id ON resultado_calidad (import_id);
 CREATE INDEX ix_resultado_calidad_lot_id ON resultado_calidad (lot_id);
+CREATE INDEX ix_resultado_calidad_import_id ON resultado_calidad (import_id);
 
 CREATE TABLE decision_calidad (
 	id SERIAL NOT NULL, 
@@ -292,7 +314,7 @@ CREATE TABLE genealogia_lote (
 	FOREIGN KEY(import_id) REFERENCES importacion (import_id)
 );
 
-CREATE INDEX ix_genealogia_lote_hijo ON genealogia_lote (hijo);
-CREATE INDEX ix_genealogia_lote_import_id ON genealogia_lote (import_id);
 CREATE INDEX ix_genealogia_lote_padre ON genealogia_lote (padre);
+CREATE INDEX ix_genealogia_lote_import_id ON genealogia_lote (import_id);
+CREATE INDEX ix_genealogia_lote_hijo ON genealogia_lote (hijo);
 

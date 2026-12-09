@@ -10,7 +10,7 @@ from api.tests.conftest import token
 
 PREFIJOS = {"OLM01", "PAC01", "JAY01", "ICA01"}
 HORA_CON_ZONA = [(Contenedor, "fecha_hora"), (Lote, "fecha_creacion"), (EventoLote, "ocurrido_en"), (EventoLote, "registrado_en"),
-                 (LecturaTemperatura, "fecha_hora"), (ResultadoCalidad, "decidido_en"), (ReferenciaLocal, "aprobado_en"),
+                 (LecturaTemperatura, "ocurrido_en"), (ResultadoCalidad, "decidido_en"), (ReferenciaLocal, "aprobado_en"),
                  (Alerta, "fecha_hora"), (DecisionCalidad, "fecha"), (Prediccion, "fecha_calculo"), (ModeloVersion, "fecha")]
 
 

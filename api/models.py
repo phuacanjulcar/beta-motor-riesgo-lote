@@ -3,7 +3,7 @@
 Correspondencia con los campos de la arquitectura donde el nombre de la columna difiere (se conservan por compatibilidad):
 - DO-01: `tipo` = tipo_lote · `fecha_creacion`.
 - DO-03: `padre`/`hijo` = padre_lot_id/hijo_lot_id.
-- DO-05: `equipo` = equipo_id · `valor` = valor_c · `fecha_hora` = ocurrido_en (se renombran en la Fase 6, con AI-M01).
+- DO-05: `equipo_id`, `valor_c` y `ocurrido_en` (en la Fase 6 se renombraron las columnas `equipo`, `valor` y `fecha_hora`, con AI-M01).
 """
 from datetime import date, datetime
 
@@ -147,13 +147,13 @@ class LecturaTemperatura(Base):  # DO-05
     reading_id: Mapped[str | None] = mapped_column(String(30), unique=True, nullable=True)  # id externo: "R-000001"
     # Las lecturas importadas (IF-03) no traen lote: los lotes presentes en un punto se deducen por los eventos E6/E7 (Fase 6)
     lot_id: Mapped[str | None] = mapped_column(ForeignKey("lote.lot_id"), index=True, nullable=True)
-    equipo: Mapped[str] = mapped_column(String(40))  # equipo_id
+    equipo_id: Mapped[str] = mapped_column(String(40))
     tipo_equipo: Mapped[str | None] = mapped_column(String(30), nullable=True)
     punto: Mapped[str] = mapped_column(String(40))  # sintético: TUNEL | CAMARA | CONTENEDOR; importado: "CAM-OLM-01"
     zona: Mapped[str | None] = mapped_column(String(12), nullable=True)  # TUNEL | CAMARA | CONTENEDOR
     contenedor_id: Mapped[str | None] = mapped_column(ForeignKey("contenedor.contenedor_id"), nullable=True)
-    valor: Mapped[float | None] = mapped_column(Float, nullable=True)  # valor_c
-    fecha_hora: Mapped[datetime] = mapped_column(UTCDateTime)  # ocurrido_en
+    valor_c: Mapped[float | None] = mapped_column(Float, nullable=True)  # lo que dijo el sensor: ninguna marca de AI-M01 lo modifica
+    ocurrido_en: Mapped[datetime] = mapped_column(UTCDateTime)
     estado: Mapped[str] = mapped_column(String(12))  # OK | SIN_DATO | FUERA_RANGO
     # Hora recibida sin zona: se guardó suponiendo hora de Lima [DE] y queda MARCADA (AI-M01: HORA_SIN_ZONA / DQ-05); no se corrige en silencio
     hora_sin_zona: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
@@ -194,6 +194,28 @@ class ExcepcionOperativa(Base):  # DO-08 registrada en planta (importada); las a
     estado: Mapped[str | None] = mapped_column(String(12), nullable=True)
     detalle: Mapped[str | None] = mapped_column(String(300), nullable=True)
     import_id: Mapped[str | None] = mapped_column(ForeignKey("importacion.import_id"), index=True, nullable=True)  # Fase 2: qué importación lo creó
+    # Fase 6 · alertas de cadena de frío por punto (sin lot_id): la regla de umbral, AI-M02 (ANOMALIA_SUGERIDA, PREFRIO_LENTO).
+    # Ninguna de ellas cambia el estado de Calidad ni pone un lote en HOLD (PR-06).
+    origen: Mapped[str | None] = mapped_column(String(12), nullable=True)  # PLANTA (registrada) | REGLA | AI-M02
+    zona: Mapped[str | None] = mapped_column(String(12), nullable=True)  # TUNEL | CAMARA | CONTENEDOR
+    inicio: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # desde cuándo dura el episodio
+    fin: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # None = sigue abierto al último dato
+    valor_max: Mapped[float | None] = mapped_column(Float, nullable=True)  # °C máximo del episodio (mediana de sensores)
+    model_version: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    ml_anticipo_min: Mapped[float | None] = mapped_column(Float, nullable=True)  # en la regla de umbral: cuántos min antes avisó AI-M02
+    lotes_presentes: Mapped[list | None] = mapped_column(JSON, nullable=True)  # pallets en el punto durante el episodio (eventos E6/E7)
+
+
+class LecturaScore(Base):  # salida de AI-M02 (AC-07): un puntaje por punto e instante, con la versión del modelo
+    __tablename__ = "lectura_score"
+    __table_args__ = (UniqueConstraint("punto", "instante", "model_version", name="uq_lectura_score"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    punto: Mapped[str] = mapped_column(String(40), index=True)
+    instante: Mapped[datetime] = mapped_column(UTCDateTime)
+    valor_c: Mapped[float | None] = mapped_column(Float, nullable=True)  # mediana de los sensores sanos del punto
+    base_c: Mapped[float | None] = mapped_column(Float, nullable=True)  # referencia previa del propio punto
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)  # desviación robusta (z) sobre esa referencia
+    model_version: Mapped[str] = mapped_column(String(30))
 
 
 class CodigoSinVincular(Base):  # candidatos a DO-07: los resuelve el Data Steward con AI-M03 (Fase 9); aquí solo se registran

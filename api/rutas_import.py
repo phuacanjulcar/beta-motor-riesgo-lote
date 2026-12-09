@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from api.db import get_session
+from api import frio
 from api.importador import ErrorImportacion, importar
 from api.models import ImportFila, Importacion
 from api.seguridad import requiere, usuario_actual
@@ -28,9 +29,16 @@ def importar_archivos(archivos: list[UploadFile] = File(...), s: Session = Depen
     """Un .xlsx (hojas Lotes, Eventos, Genealogia, Calidad, Lecturas, Contenedores, CodigosSinVincular, Excepciones)
     o un .csv por hoja. Toda fila queda registrada; las que fallan reglas duras se reportan y no pasan a las tablas."""
     try:
-        return importar(s, [(a.filename or "archivo", a.file.read()) for a in archivos], u["sub"])
+        r = importar(s, [(a.filename or "archivo", a.file.read()) for a in archivos], u["sub"])
     except ErrorImportacion as e:
         raise HTTPException(422, str(e))
+    if not r.get("sin_datos") and not r.get("repetido"):
+        try:  # Fase 6: marcas, regla de umbral y AI-M02 sobre las lecturas nuevas; un fallo aquí nunca estropea la importación
+            r["cadena_frio"] = frio.recalcular(s)
+        except Exception as e:  # noqa: BLE001
+            s.rollback()
+            r["cadena_frio"] = dict(error=f"{type(e).__name__}: {e}")
+    return r
 
 
 @router.get("/import")

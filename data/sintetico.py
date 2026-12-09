@@ -180,9 +180,9 @@ class _Gen:
                     estado = "OK"
                 if punto == "CAMARA" and estado == "FUERA_RANGO" and -3 <= v <= 40:
                     horas_fuera += 1
-                self.lecturas.append(dict(lot_id=pal, equipo=eq, punto=punto,
-                                          valor=None if v is None else round(float(v), 2),
-                                          fecha_hora=tl, estado=estado))
+                self.lecturas.append(dict(lot_id=pal, equipo_id=eq, punto=punto,
+                                          valor_c=None if v is None else round(float(v), 2),
+                                          ocurrido_en=tl, estado=estado))
 
             rechazo, merma = _resultado(rng, espera, pulpa, horas_fuera)
             self.lotes.append(dict(lot_id=pal, tipo="PALLET", fundo=fundo, variedad=variedad, fecha_hora=t_emp,
@@ -229,7 +229,7 @@ def generar(session: Session) -> dict:
     g.gen = [x for x in g.gen if x["padre"] in vivos and x["hijo"] in vivos]
     g.cajas = [c for c in g.cajas if c["pallet_id"] in vivos]
     g.eventos = [e for e in g.eventos if e["fecha_hora"] <= AHORA and e["lot_id"] in vivos]
-    g.lecturas = [x for x in g.lecturas if x["fecha_hora"] <= AHORA and x["lot_id"] in vivos]
+    g.lecturas = [x for x in g.lecturas if x["ocurrido_en"] <= AHORA and x["lot_id"] in vivos]
 
     # Contenedores: pallets despachados, agrupados por destino y orden de despacho
     asign = {}
@@ -269,8 +269,8 @@ def generar(session: Session) -> dict:
         l["contenedor_id"] = asign.get(l["lot_id"])
         l["etapa_actual"] = etapa(l["lot_id"])
     for l in g.lecturas:
-        if l["equipo"] == "CONT":
-            l["equipo"] = asign.get(l["lot_id"], "CONT")
+        if l["equipo_id"] == "CONT":
+            l["equipo_id"] = asign.get(l["lot_id"], "CONT")
 
     extra = _identidad_y_trazabilidad(g, asign)
 

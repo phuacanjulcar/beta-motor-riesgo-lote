@@ -152,6 +152,19 @@ Lista **Lotes** y detalle de cada lote (cualquier tipo: cosecha, proceso o palle
 - **Huérfanos** (DQ-02): un lote de proceso o pallet sin padre se marca en rojo (en el EJEMPLO, PAL-OLM-1014-006).
 - **Contenedor ↔ cosecha:** `GET /contenedores/{id}` da sus pallets y los lotes de cosecha de origen; el detalle de una cosecha lista sus contenedores.
 
+## Cadena de frío: AI-M01, AI-M02 y regla de umbral (Fase 6)
+
+Pantalla **Cadena de frío** (todos los roles; `Recalcular` solo para data steward y calidad) y endpoints `GET /frio/puntos`, `/frio/serie?punto=`, `/frio/alertas`, `POST /frio/recalcular`. Módulos: `ml/features.py` (AI-M01), `ml/m02.py` (AI-M02), `api/frio.py` (regla y orquestación). Se calcula solo al importar. **Solo evalúa lecturas importadas**; los datos sintéticos siguen con AI-M04 e Isolation Forest.
+
+- **AI-M01 completo:** además de valor imposible, sensor pegado y sin dato, marca `SALTO_IMPOSIBLE` (> 3 °C entre dos lecturas seguidas en cámara o contenedor [DE]; en el túnel un salto es una carga normal), `HORA_SIN_ZONA` y `SILENCIO` (> 3 intervalos sin lectura de un equipo). Las marcas **nunca modifican `valor_c`**.
+- **Regla de umbral (siempre activa, es el respaldo):** mediana de los sensores sanos de un punto **> 2,0 °C durante ≥ 15 min, solo en cámara y contenedor, no en el túnel**. No depende de AI-M02.
+- **AI-M02 (heurístico declarado, versión `AI-M02-robusto-v1`):** estadística robusta, sin entrenamiento con etiquetas. En cámara y contenedor, puntaje = desviación (z con mediana y MAD) de la mediana de sensores respecto a la referencia previa del propio punto; anomalía = z ≥ 3 en 3 lecturas seguidas. En el túnel vigila el `PREFRIO_LENTO` (la curva de cada carga a los 90 min contra la mediana de las demás cargas). Guarda puntajes con su versión en `lectura_score`.
+- **Alertas** (DO-08, tabla `excepcion_operativa`, origen `REGLA` o `AI-M02`): `UMBRAL_TEMPERATURA`, `ANOMALIA_SUGERIDA` (una por episodio), `PREFRIO_LENTO`, con explicación, los pallets presentes en el punto (por sus eventos E6/E7) y, en la regla, «ML anticipó X min».
+- **Si AI-M02 falla,** la regla sigue y la pantalla dice «modelo no disponible».
+- **No cambia la Calidad (PR-06):** ni la alerta ni AI-M02 cambian el estado de Calidad ni ponen un lote en HOLD; los pallets presentes son solo informativos (hay una prueba que lo comprueba).
+- **Con el EJEMPLO:** en CAM-OLM-01, AI-M02 detecta la deriva desde las 02:40 del 15/10 (hora de Lima) y avisa a las 02:50; la regla avisa a las 04:25 (anticipo de 95 min desde el aviso, 105 desde que empezó la desviación). `PREFRIO_LENTO` en TUN-OLM-01 (la carga de las 21:10 del 14/10). **Ninguna otra alerta**: el pico suelto de CAM-OLM-02, sus 36 lecturas sin zona, el silencio de CAM-ICA-01 y los contenedores quedan marcados pero no alertan.
+- **Migración 0003:** renombra las columnas de DO-05 (`equipo`→`equipo_id`, `valor`→`valor_c`, `fecha_hora`→`ocurrido_en`) sin perder datos, agrega columnas a DO-08 y crea `lectura_score`.
+
 ## Estructura
 
 ```

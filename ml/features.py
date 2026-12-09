@@ -22,7 +22,41 @@ def marcar_lecturas(lec: pd.DataFrame) -> pd.DataFrame:
     nuevo_sd = (lec["sin_dato"] != lec["sin_dato"].shift()) | (lec["lot_id"] != lec["lot_id"].shift())
     largo_sd = lec.groupby(nuevo_sd.cumsum())["sin_dato"].transform("size")
     lec["hueco"] = lec["sin_dato"] & (largo_sd >= RACHA_SIN_DATO)
-    lec["anomala"] = lec["sin_dato"] | lec["imposible"] | lec["pegado"]
+    lec["anomala"] = lec["sin_dato"] | lec["imposible"] | lec["pegado"]  # (las marcas de AI-M01 de abajo no cambian esta columna)
+    return _marcas_ai_m01(lec, ["lot_id", "equipo"])
+
+
+# ---------------------------------------------------------------- AI-M01 completo (Fase 6)
+SALTO_MAX_C = 3.0  # [DE] un sensor de cámara o contenedor no cambia más de 3 °C entre dos lecturas seguidas: es el sensor, no la fruta
+SILENCIO_INTERVALOS = 3  # más de 3 intervalos sin lectura de un equipo = SILENCIO (DQ-05)
+
+
+def _marcas_ai_m01(lec: pd.DataFrame, clave: list[str]) -> pd.DataFrame:
+    """SALTO_IMPOSIBLE, HORA_SIN_ZONA y SILENCIO. Solo agregan columnas booleanas (y `silencio_min`): NUNCA tocan el valor medido.
+    El salto solo se mira en cámara y contenedor: en el túnel un cambio brusco es normal (entra carga a temperatura de campo)."""
+    lec = lec.sort_values(clave + ["fecha_hora"]).reset_index(drop=True)
+    g = lec.groupby(clave, sort=False)
+    v1, v2 = g["valor"].shift(1), g["valor"].shift(2)
+    zona = lec["zona"] if "zona" in lec else lec["punto"]
+    frio = ~zona.astype(str).str.upper().str.contains("TUN")
+    salto = frio & ((lec["valor"] - v1).abs() > SALTO_MAX_C)
+    vuelta = salto & salto.groupby([lec[c] for c in clave]).shift(1, fill_value=False) & ((lec["valor"] - v2).abs() <= SALTO_MAX_C)
+    lec["salto_imposible"] = salto & ~vuelta  # el pico se marca; la lectura que vuelve a lo normal no
+    lec["hora_sin_zona"] = lec["hora_sin_zona"].fillna(False).astype(bool) if "hora_sin_zona" in lec else False
+    dt = g["fecha_hora"].diff().dt.total_seconds() / 60
+    intervalo = dt.groupby([lec[c] for c in clave]).transform("median")
+    lec["silencio_min"] = dt.where(dt > intervalo * SILENCIO_INTERVALOS)
+    lec["silencio"] = lec["silencio_min"].notna()  # la lectura que llega DESPUÉS del hueco
+    return lec
+
+
+def marcar_serie(lec: pd.DataFrame) -> pd.DataFrame:
+    """AI-M01 para lecturas importadas (sin lote): columnas equipo, punto, zona, valor, fecha_hora, hora_sin_zona."""
+    lec = lec.copy()
+    lec["sin_dato"] = lec["valor"].isna()
+    lec["imposible"] = lec["valor"].notna() & ((lec["valor"] < VALOR_MIN_FISICO) | (lec["valor"] > VALOR_MAX_FISICO))
+    lec = _marcas_ai_m01(lec, ["punto", "equipo"])
+    lec["anomala"] = lec["sin_dato"] | lec["imposible"] | lec["salto_imposible"]
     return lec
 
 
@@ -30,7 +64,7 @@ def cargar(engine):
     lotes = pd.read_sql("SELECT lot_id, tipo, fundo, fecha_creacion AS fecha_hora, resultado_rechazo, merma_real_pct FROM lote WHERE import_id IS NULL", engine)
     gen = pd.read_sql("SELECT padre, hijo, tipo FROM genealogia_lote WHERE import_id IS NULL", engine)
     ev = pd.read_sql("SELECT lot_id, etapa, ocurrido_en AS fecha_hora FROM evento_lote WHERE import_id IS NULL AND etapa IN ('E1','E6')", engine)
-    lec = pd.read_sql("SELECT lot_id, equipo, punto, valor, fecha_hora, estado FROM lectura_temperatura WHERE import_id IS NULL AND lot_id IS NOT NULL", engine)
+    lec = pd.read_sql("SELECT lot_id, equipo_id AS equipo, punto, valor_c AS valor, ocurrido_en AS fecha_hora, estado FROM lectura_temperatura WHERE import_id IS NULL AND lot_id IS NOT NULL", engine)
     for df in (lotes, ev, lec):
         df["fecha_hora"] = pd.to_datetime(df["fecha_hora"], utc=True)  # siempre con zona (UTC), venga de PostgreSQL o SQLite
     return lotes, gen, ev, lec

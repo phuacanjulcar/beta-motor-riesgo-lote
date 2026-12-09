@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, fecha, pct, etiqueta } from "../api";
+import { api, fecha, pct } from "../api";
 import Semaforo from "../components/Semaforo";
 import { CalidadResumen, EstadoCalidad } from "../components/EstadoCalidad";
 import { EtapaChip } from "../components/Etapas";
 
 interface Item {
-  lot_id: string; alias_id: string | null; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number; merma_pct: number;
-  estado_calidad: CalidadResumen; semaforo: string; razon_principal: string; alertas_abiertas: number; dato_confiable: boolean;
+  lot_id: string; alias_id: string | null; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number | null; merma_pct: number | null; tipo: string; codigo_local: string | null; riesgo: string;
+  estado_calidad: CalidadResumen; semaforo: string | null; razon_principal: string | null; alertas_abiertas: number; dato_confiable: boolean;
   etapa_actual: string; destino: string;
 }
 interface Pagina { total: number; page: number; size: number; items: Item[] }
@@ -40,13 +40,13 @@ export default function Lotes() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-tinta">Lotes (pallets)</h1>
-        <p className="text-sm text-slate-500">Ordenados de mayor a menor riesgo de rechazo. Datos sintéticos.</p>
+        <h1 className="text-2xl font-bold text-tinta">Lotes</h1>
+        <p className="text-sm text-slate-500">Ordenados de mayor a menor riesgo estimado; los lotes importados salen al final con el riesgo «sin estimar». Busque por lot_id, código local, caja o contenedor.</p>
       </div>
 
-      <div className="tarjeta grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="tarjeta grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-6">
         <form className="flex gap-2 lg:col-span-2" onSubmit={(e) => { e.preventDefault(); poner("q", buscar); }}>
-          <input className="campo w-full" placeholder="Buscar lote, p. ej. DEMO-ESPERA" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+          <input className="campo w-full" placeholder="Lote, código local, caja o contenedor (p. ej. PAL-OLM-1014-004)" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
           <button className="btn-primario">Buscar</button>
         </form>
         <select className="campo" value={sp.get("fundo") ?? ""} onChange={(e) => poner("fundo", e.target.value)} aria-label="Fundo">
@@ -58,12 +58,19 @@ export default function Lotes() {
           <option value="ROJO">Rojo</option>
           <option value="AMARILLO">Amarillo</option>
           <option value="VERDE">Verde</option>
+          <option value="SIN_ESTIMAR">Sin estimar</option>
+        </select>
+        <select className="campo" value={sp.get("tipo") ?? ""} onChange={(e) => poner("tipo", e.target.value)} aria-label="Tipo de lote">
+          <option value="">Pallets</option>
+          <option value="TODOS">Todos los tipos</option>
+          <option value="COSECHA">Cosecha</option>
+          <option value="PROCESO">Proceso</option>
         </select>
         <label className="flex items-center gap-2">
           <span className="etiqueta shrink-0">Desde</span>
           <input className="campo w-full" type="date" value={sp.get("fecha_desde") ?? ""} onChange={(e) => poner("fecha_desde", e.target.value)} />
         </label>
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5">
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-6">
           <span className="etiqueta">Casos demo:</span>
           {DEMOS.map((x) => (
             <Link key={x} to={`/lotes/${x}`} className="rounded-full border border-arandano-600/30 bg-white px-3 py-1 text-xs font-semibold text-arandano-700 hover:bg-hoja-50">
@@ -99,21 +106,21 @@ export default function Lotes() {
                 {d.items.map((l) => (
                   <tr key={l.lot_id} className="hover:bg-hoja-50">
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{etiqueta(l)}</Link>
-                      <div className="whitespace-nowrap text-xs text-slate-500">{fecha(l.fecha_hora)}</div>
+                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{l.alias_id || l.codigo_local || l.lot_id}</Link>
+                      <div className="whitespace-nowrap text-xs text-slate-500">{l.tipo} · {fecha(l.fecha_hora)}</div>
                     </td>
                     <td className="px-4 py-2.5 text-xs">{l.fundo} → {l.destino.split(",")[0]}</td>
                     <td className="px-4 py-2.5"><EtapaChip etapa={l.etapa_actual} /></td>
                     <td className="px-4 py-2.5"><EstadoCalidad c={l.estado_calidad} /></td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Semaforo valor={l.semaforo} />
+                        {l.semaforo ? <Semaforo valor={l.semaforo} /> : <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500" title="Lote importado o sin pallet: AI-M04 no lo estima">Sin estimar</span>}
                         {!l.dato_confiable && <span className="rounded bg-arandano-700 px-1.5 py-0.5 text-[10px] font-bold text-white">DATO NO CONFIABLE</span>}
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{pct(100 * l.prob_rechazo)}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{pct(l.merma_pct, 2)}</td>
-                    <td className="px-4 py-2.5 text-slate-700">{l.razon_principal}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{l.prob_rechazo === null ? "—" : pct(100 * l.prob_rechazo)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{l.merma_pct === null ? "—" : pct(l.merma_pct, 2)}</td>
+                    <td className="px-4 py-2.5 text-slate-700">{l.razon_principal ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,13 +131,13 @@ export default function Lotes() {
             {d.items.map((l) => (
               <Link key={l.lot_id} to={`/lotes/${l.lot_id}`} className="tarjeta block p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-arandano-700" title={l.lot_id}>{etiqueta(l)}</span>
+                  <span className="font-semibold text-arandano-700" title={l.lot_id}>{l.alias_id || l.codigo_local || l.lot_id}</span>
                   <EstadoCalidad c={l.estado_calidad} />
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">Riesgo estimado (AI-M04): <Semaforo valor={l.semaforo} /></div>
+                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">Riesgo estimado (AI-M04): {l.semaforo ? <Semaforo valor={l.semaforo} /> : "sin estimar"}</div>
                 <div className="mt-1 flex items-center gap-2"><EtapaChip etapa={l.etapa_actual} /><span className="text-xs text-slate-500">{l.fundo} → {l.destino.split(",")[0]}</span></div>
-                <div className="mt-1 text-xs text-slate-500">rechazo {pct(100 * l.prob_rechazo)} · merma {pct(l.merma_pct, 2)}</div>
-                <div className="mt-1 text-sm text-slate-700">{l.razon_principal}</div>
+                <div className="mt-1 text-xs text-slate-500">{l.prob_rechazo === null ? "riesgo sin estimar" : `rechazo ${pct(100 * l.prob_rechazo)} · merma ${pct(l.merma_pct ?? 0, 2)}`}</div>
+                <div className="mt-1 text-sm text-slate-700">{l.razon_principal ?? ""}</div>
                 {!l.dato_confiable && <div className="mt-1 text-xs font-bold text-arandano-700">Dato no confiable</div>}
               </Link>
             ))}

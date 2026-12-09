@@ -4,6 +4,7 @@ import { CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveCo
 import { api, fecha, pct, Sesion, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { IndicadorEtapa, OrigenDestino } from "../components/Etapas";
+import Trazabilidad, { TrazabilidadT } from "../components/Trazabilidad";
 import { CalidadDetalle, CalidadResumen, EstadoCalidad, ETIQUETA_RIESGO, nombreOrigen } from "../components/EstadoCalidad";
 
 interface LoteMini {
@@ -19,7 +20,7 @@ interface Decision { usuario: string; decision: string; comentario: string | nul
 interface AlertaT { alerta_id: number; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string; decision: Decision | null }
 interface Lectura { fecha_hora: string; valor: number | null; punto: string; equipo: string; estado: string; anomala: boolean }
 interface DetalleT {
-  calidad: CalidadDetalle; calidad_genealogia: Record<string, CalidadResumen>;
+  trazabilidad: TrazabilidadT; calidad: CalidadDetalle; calidad_genealogia: Record<string, CalidadResumen>;
   consultado: string; es_caja: boolean; heredado_de: string | null; lote: LoteMini; mensaje?: string; hijos?: string[];
   prediccion: { prob_rechazo: number; merma_pct: number; semaforo: string; razones: Razon[]; dato_confiable: boolean; modelo: string } | null;
   etapas: EtapaT[];
@@ -155,6 +156,7 @@ export default function Detalle({ sesion }: { sesion: Sesion }) {
           )}
         </div>
         <ListaEtapas etapas={d.etapas} />
+        <Trazabilidad t={d.trazabilidad} />
       </div>
     );
 
@@ -320,6 +322,7 @@ export default function Detalle({ sesion }: { sesion: Sesion }) {
           </ul>
         </div>
       </div>
+      <Trazabilidad t={d.trazabilidad} />
     </div>
   );
 }

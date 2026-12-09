@@ -10,7 +10,9 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from api import estado
+import time as _t
+
+from api import estado, trazabilidad
 from api.bootstrap import verificar_password
 from api.db import engine, get_session
 from api.seguridad import JWT_SECRET, bearer, requiere, usuario_actual  # noqa: F401
@@ -51,6 +53,10 @@ def login(body: LoginIn, s: Session = Depends(get_session)):
 
 
 # ---------------------------------------------------------------- utilidades
+SIN_ESTIMAR = ("Riesgo sin estimar: este pallet viene de una importación y AI-M04 solo se entrena y predice con datos sintéticos. "
+               "El estado de Calidad (STK-04) y la trazabilidad sí se muestran.")
+
+
 def _buscar_lote(s: Session, ident: str) -> Lote | None:
     """Por lot_id (ULID) o por alias_id (el id de la demo anterior: así los enlaces antiguos siguen funcionando)."""
     return s.get(Lote, ident) or s.scalar(select(Lote).where(Lote.alias_id == ident))
@@ -126,13 +132,22 @@ def _merma_por_etapa(s: Session):
 
 # ---------------------------------------------------------------- lotes
 @app.get("/lotes")
-def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | None = None, fecha_desde: date | None = None,
+def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | None = None, tipo: str | None = None,
+          fecha_desde: date | None = None,
           fecha_hasta: date | None = None, q: str | None = None, page: int = Query(1, ge=1),
           size: int = Query(20, ge=1, le=100), s: Session = Depends(get_session), _u=Depends(usuario_actual)):
-    base = select(Lote, Prediccion).join(Prediccion, Prediccion.lot_id == Lote.lot_id).where(Lote.tipo == "PALLET")
+    # Fase 5: también los lotes importados, que no tienen Prediccion (riesgo «sin estimar»). Sin `tipo`: solo pallets;
+    # con tipo=TODOS (o COSECHA/PROCESO) se busca en lotes de cualquier tipo; q busca por lot_id, alias, código local, caja o contenedor.
+    base = select(Lote, Prediccion).outerjoin(Prediccion, Prediccion.lot_id == Lote.lot_id)
+    if tipo and tipo.upper() != "TODOS":
+        base = base.where(Lote.tipo == tipo.upper())
+    elif not tipo:
+        base = base.where(Lote.tipo == "PALLET")
     if fundo:
         base = base.where(Lote.fundo == fundo)
-    if semaforo:
+    if semaforo and semaforo.upper() == "SIN_ESTIMAR":
+        base = base.where(Prediccion.lot_id.is_(None))
+    elif semaforo:
         base = base.where(Prediccion.semaforo == semaforo.upper())
     if etapa:
         base = base.where(Lote.etapa_actual == etapa.upper())
@@ -142,9 +157,13 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
         base = base.where(Lote.fecha_creacion < datetime.combine(fecha_hasta + timedelta(days=1), time.min, tzinfo=LIMA))
     if q:
         patron = f"%{q.strip()}%"
-        base = base.where(or_(Lote.lot_id.ilike(patron), Lote.alias_id.ilike(patron), Lote.codigo_local.ilike(patron)))
+        base = base.where(or_(Lote.lot_id.ilike(patron), Lote.alias_id.ilike(patron), Lote.codigo_local.ilike(patron),
+                              Lote.contenedor_id.ilike(patron),
+                              Lote.lot_id.in_(select(Caja.pallet_id).where(Caja.caja_id.ilike(patron))),
+                              Lote.lot_id.in_(select(EventoLote.lot_id).where(EventoLote.contenedor_id.ilike(patron)))))
     total = s.scalar(select(func.count()).select_from(base.subquery()))
-    filas = s.execute(base.order_by(Prediccion.prob_rechazo.desc()).offset((page - 1) * size).limit(size)).all()
+    filas = s.execute(base.order_by(Prediccion.prob_rechazo.desc().nulls_last(), Lote.fecha_creacion.desc())
+                      .offset((page - 1) * size).limit(size)).all()
     no_conf = _lotes_no_confiables(s)
     ids = [l.lot_id for l, _ in filas]
     abiertas = dict(s.execute(select(Alerta.lot_id, func.count()).where(Alerta.lot_id.in_(ids), Alerta.estado == "ABIERTA")
@@ -152,15 +171,23 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
     calidad = estado.estados(s, ids)
     items = [dict(lot_id=l.lot_id, alias_id=l.alias_id, codigo_local=l.codigo_local, fundo=l.fundo, variedad=l.variedad,
                   fecha_hora=l.fecha_creacion, estado_calidad=_resumen_calidad(calidad[l.lot_id]),
-                  etapa_actual=l.etapa_actual, origen=_origen(l.fundo), destino=l.destino,
-                  prob_rechazo=p.prob_rechazo, merma_pct=p.merma_pct, semaforo=p.semaforo,
-                  razon_principal=p.razones[0]["texto"] if p.razones else None,
+                  tipo=l.tipo, etapa_actual=l.etapa_actual, origen=_origen(l.fundo), destino=l.destino,
+                  prob_rechazo=p.prob_rechazo if p else None, merma_pct=p.merma_pct if p else None, semaforo=p.semaforo if p else None,
+                  riesgo="ESTIMADO" if p else "SIN_ESTIMAR",
+                  razon_principal=p.razones[0]["texto"] if p and p.razones else None,
                   alertas_abiertas=abiertas.get(l.lot_id, 0), dato_confiable=l.lot_id not in no_conf) for l, p in filas]
     return dict(total=total, page=page, size=size, items=items)
 
 
 @app.get("/lotes/{lot_id}")
 def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usuario_actual)):
+    t0 = _t.perf_counter()
+    d = _detalle(lot_id, s)
+    d["trazabilidad"]["sm01"] = trazabilidad.sm01(_t.perf_counter() - t0)  # SM-01: tiempo real de la consulta
+    return d
+
+
+def _detalle(lot_id: str, s: Session) -> dict:
     caja = s.get(Caja, lot_id)
     lote = s.get(Lote, caja.pallet_id) if caja else _buscar_lote(s, lot_id)
     if not lote:
@@ -188,6 +215,7 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
     calidad = estado.estados(s, [x.lot_id for x in relacionados])  # Fase 4: estado de Calidad efectivo, solo lectura
     base = dict(consultado=lot_id, es_caja=bool(caja), heredado_de=lote.lot_id if caja else None,
                 lote=_lote(lote), etapas=etapas, hijos=hijos, calidad=calidad[lote.lot_id],
+                trazabilidad=trazabilidad.completa(s, lote),
                 calidad_genealogia={k: _resumen_calidad(v) for k, v in calidad.items()})
     if lote.tipo != "PALLET":
         return dict(base, prediccion=None, lecturas=[], alertas=[],
@@ -219,6 +247,7 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
 
     return dict(
         base, prediccion=_pred_dict(pred, no_conf) if pred else None, lecturas=lecturas, alertas=alertas,
+        mensaje=None if pred else SIN_ESTIMAR,
         genealogia=dict(
             cosechas=[_lote(c) for c in cosechas], proceso=_lote(proceso) if proceso else None, pallet=_lote(lote),
             # Herencia: cada caja toma el resultado de su pallet
@@ -463,3 +492,8 @@ app.include_router(router_import)
 from api.rutas_dq import router as router_dq  # noqa: E402
 
 app.include_router(router_dq)
+
+# Fase 5: trazabilidad por contenedor
+from api.rutas_traza import router as router_traza  # noqa: E402
+
+app.include_router(router_traza)

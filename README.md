@@ -142,6 +142,16 @@ Pantalla **Estado de Calidad** (todos los roles) y, en el detalle y la lista de 
 - **Los datos sintéticos** traen resultados de Calidad (mayoría LIBERADO, algunos RECHAZADO y 6 HOLD): sus descendientes también se muestran en HOLD heredado. Los 4 casos DEMO no tienen decisión de Calidad, así que muestran PENDIENTE y su riesgo estimado no cambia.
 - El semáforo de AI-M04 **nunca** cambia el estado de Calidad ni pone un lote en HOLD.
 
+## Trazabilidad completa (Fase 5)
+
+Lista **Lotes** y detalle de cada lote (cualquier tipo: cosecha, proceso o pallet). Módulo `api/trazabilidad.py`; endpoints nuevos `GET /contenedores` y `GET /contenedores/{id}`; `GET /lotes` acepta `tipo` (`TODOS`, `COSECHA`, `PROCESO`; por defecto solo pallets) y `q` busca por **lot_id, alias, código local, caja o contenedor**. Todo es de solo lectura.
+
+- **Lotes importados en la lista:** salen con el riesgo **«sin estimar»** (no tienen predicción: AI-M04 solo se entrena con datos sintéticos) y al final del orden; hay un filtro «Sin estimar». Ejemplo: buscar `PAL-OLM-1014-004` encuentra el pallet de GR-07, que además se ve en HOLD heredado.
+- **Detalle:** ancestros y descendientes (GR-03) con el kg aportado, lotes de cosecha de origen, contenedor y destino, línea de tiempo del linaje con rol y fuente, etapas E1–E7 cubiertas, y el tiempo real de la consulta (**SM-01**, objetivo ≤ 35 min).
+- **Cadena de frío** (túnel → cámara → contenedor): mín, máx y minutos con el promedio de sensores sobre 2,0 °C. En los datos sintéticos las lecturas ya traen su lote; las importadas **no**, y se asignan al pallet por el punto y las horas de sus eventos E6/E7 **[DE]**. Los minutos sobre el umbral son informativos: la regla de alerta (> 2,0 °C durante ≥ 15 min en cámara o contenedor) llega en la Fase 6.
+- **Huérfanos** (DQ-02): un lote de proceso o pallet sin padre se marca en rojo (en el EJEMPLO, PAL-OLM-1014-006).
+- **Contenedor ↔ cosecha:** `GET /contenedores/{id}` da sus pallets y los lotes de cosecha de origen; el detalle de una cosecha lista sus contenedores.
+
 ## Estructura
 
 ```

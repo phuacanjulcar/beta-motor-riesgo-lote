@@ -427,3 +427,8 @@ def salud():
 from api.rutas_import import router as router_import  # noqa: E402
 
 app.include_router(router_import)
+
+# Fase 3: calidad del dato (DQ-01..DQ-07, GR-07)
+from api.rutas_dq import router as router_dq  # noqa: E402
+
+app.include_router(router_dq)

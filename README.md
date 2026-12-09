@@ -45,6 +45,8 @@ La web ya viene compilada en `web/dist` (así Docker no descarga Node ni paquete
 
 Para empezar de cero (regenerar todo): `docker compose down -v && docker compose up --build`.
 
+Si `docker compose build` falla con `additional privileges requested: pass "--allow=fs.read=..."` (Docker Desktop en Windows, buildx bake), desactive bake: `COMPOSE_BAKE=false docker compose up --build` (en PowerShell: `$env:COMPOSE_BAKE="false"; docker compose up --build`).
+
 ## En Windows
 
 1. Instale **Docker Desktop** (https://www.docker.com/products/docker-desktop/) con la opción **WSL 2** activada y reinicie. La virtualización debe estar habilitada en la BIOS; si Docker Desktop no arranca, revise eso primero.
@@ -115,8 +117,19 @@ Con el usuario `datasteward`, pantalla **Importar** (o `POST /import`):
 - **Formatos:** un `.xlsx` con las 8 hojas, o un `.csv` por hoja (el archivo se llama como la hoja: `Lotes.csv`, `Eventos.csv`…).
 - **Nada se borra ni se corrige en silencio.** Toda fila leída queda registrada (`import_fila`) con sus valores originales y sus hallazgos. Pasa a las tablas si cumple las reglas duras; si no, queda *no cargada* con su regla (DQ-02 huérfano, DQ-03 evento incompleto, DQ-06 `event_id` duplicado…). Las fallas blandas se cargan **con marca** (p. ej. una decisión de Calidad que no es de STK-04, DQ-04; o 36 lecturas sin zona horaria, DQ-05, que se guardan suponiendo hora de Lima [DE] y quedan marcadas).
 - **Idempotente:** el mismo archivo no se vuelve a cargar; una fila ya existente e idéntica se omite; si existe pero cambió, **no se sobrescribe** (se reporta como conflicto).
-- **Qué hace con el ejemplo** (`Beta_Captura_Diaria_EJEMPLO.xlsx`, datos simulados con fallas a propósito): lee 20 lotes, 61 eventos, 15 relaciones, 7 resultados de Calidad, 5 349 lecturas, 2 contenedores, 7 códigos sin vincular y 1 excepción. Carga 5 458 filas y deja 4 *no cargadas* (2 × DQ-03, 1 × DQ-06, 1 × DQ-02) más 37 *con marca*. La evaluación completa de DQ-01…DQ-07 y su pantalla son la Fase 3.
+- **Qué hace con el ejemplo** (`Beta_Captura_Diaria_EJEMPLO.xlsx`, datos simulados con fallas a propósito): lee 20 lotes, 61 eventos, 15 relaciones, 7 resultados de Calidad, 5 349 lecturas, 2 contenedores, 7 códigos sin vincular y 1 excepción. Carga 5 458 filas y deja 4 *no cargadas* (2 × DQ-03, 1 × DQ-06, 1 × DQ-02) más 37 *con marca*. La evaluación de DQ-01…DQ-07 y GR-07 está en la pantalla **Calidad del dato** (Fase 3).
 - Los lotes importados **no entran al modelo de riesgo** (AI-M04 se entrena solo con los datos sintéticos) ni tienen semáforo.
+
+## Calidad del dato (Fase 3)
+
+Pantalla **Calidad del dato** (todos los roles; GAP-D02 y GAP-D03) y endpoints de solo lectura `GET /dq`, `GET /dq/hallazgos`, `GET /dq/export.csv` (todos aceptan `?import_id=` para limitar a una importación). Módulo: `api/dq.py`.
+
+- **Tabla de reglas:** DQ-01…DQ-07 y GR-07, cada una *Cumple* / *n hallazgos* / *Sin datos* (si aún no se importó nada).
+- **Detalle:** regla, objeto (DO-xx), **hoja y fila del Excel** (la fila 1 es la descripción y la 2 los encabezados; los datos empiezan en la 3), referencia (ID) y qué pasó. Las lecturas sin zona horaria (DQ-05) se agrupan en un hallazgo con rango de filas y cantidad. Se exporta a CSV.
+- **Con el EJEMPLO:** DQ-01 cumple · DQ-02 ×1 (Genealogia fila 17) · DQ-03 ×2 (Eventos filas 11 y 51) · DQ-04 ×1 (Calidad fila 9) · DQ-05 ×1 grupo de 36 lecturas (Lecturas filas 2346–2451) · DQ-06 ×1 (Eventos fila 58) · DQ-07 ×1 (Calidad fila 9) · GR-07 ×1 (Eventos fila 62). DQ-07 y GR-07 no vienen de la carga sino de la herencia de HOLD sobre la genealogía.
+- **DQ-06:** el `event_id` duplicado no se carga dos veces; queda marcado en `import_fila` y se reporta.
+- **Solo informa (PR-06):** no corrige datos ni cambia ningún estado de Calidad.
+- **Pendiente [DE]:** el «tramo sin lectura > 3 intervalos» de DQ-05 lo marcará AI-M01 (SILENCIO) en la Fase 6.
 
 ## Estructura
 

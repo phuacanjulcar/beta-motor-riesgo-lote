@@ -217,13 +217,13 @@ class _Carga:
             h, cid = [], v.get("contenedor_id")
             f, kf = _ts(v.get("fecha_despacho"))
             if not cid:
-                h.append(_h("DQ-03", "contenedor_id vacío", True))
+                h.append(_h("CARGA", "contenedor_id vacío", True))
             elif cid in vistos:
-                h.append(_h("DQ-06", f"contenedor_id {cid} repetido en el archivo", True))
+                h.append(_h("CARGA", f"contenedor_id {cid} repetido en el archivo", True))
             if kf != "ok":
                 h.append(_h("T-STD-06", f"fecha_despacho {_motivo_ts(kf)}", True))
             if not v.get("destino"):
-                h.append(_h("DQ-03", "destino vacío", True))
+                h.append(_h("CARGA", "destino vacío", True))
             existia = False
             if cid in ex and not h:
                 e = ex[cid]
@@ -255,24 +255,24 @@ class _Carga:
             elif not es_lot_id(lid):
                 h.append(_h("T-STD-08", "lot_id no tiene el formato <PREFIJO>-<ULID de 26 caracteres>", False))
             if tipo not in TIPOS_LOTE:
-                h.append(_h("DQ-03", f"tipo_lote '{v.get('tipo_lote')}' no es COSECHA, PROCESO ni PALLET", True))
+                h.append(_h("CARGA", f"tipo_lote '{v.get('tipo_lote')}' no es COSECHA, PROCESO ni PALLET", True))
             if kf != "ok":
                 h.append(_h("T-STD-06", f"fecha_creacion {_motivo_ts(kf)}", True))
             kg = n_jabas = None
             try:
                 kg = _num(v.get("kg"))
             except ValueError:
-                h.append(_h("DQ-03", f"kg '{v.get('kg')}' no es numérico (se guarda vacío)", False))
+                h.append(_h("CARGA", f"kg '{v.get('kg')}' no es numérico (se guarda vacío)", False))
             try:
                 n_jabas = None if v.get("n_jabas") is None else int(_num(v.get("n_jabas")))
             except ValueError:
-                h.append(_h("DQ-03", f"n_jabas '{v.get('n_jabas')}' no es numérico (se guarda vacío)", False))
+                h.append(_h("CARGA", f"n_jabas '{v.get('n_jabas')}' no es numérico (se guarda vacío)", False))
             for col in ("fundo", "variedad"):
                 if not v.get(col):
-                    h.append(_h("DQ-03", f"{col} vacío (se guarda 'SIN DATO')", False))
+                    h.append(_h("CARGA", f"{col} vacío (se guarda 'SIN DATO')", False))
             fuente, fuente_ok = _fuente(v.get("fuente"))
             if v.get("fuente") and not fuente_ok:
-                h.append(_h("DQ-03", f"fuente '{v['fuente']}' fuera del catálogo SRC-xx / APP-xx", False))
+                h.append(_h("CARGA", f"fuente '{v['fuente']}' fuera del catálogo SRC-xx / APP-xx", False))
             existia = False
             if lid in ex and not any(x["bloquea"] for x in h):
                 e = ex[lid]
@@ -374,7 +374,7 @@ class _Carga:
                 if not lid or lid not in self.lotes_ok:
                     h.append(_h("DQ-02", f"el lote {rol} {lid!r} no existe: relación huérfana", True))
             if tipo not in {"SPLIT", "MERGE"}:
-                h.append(_h("DQ-03", f"tipo '{v.get('tipo')}' no es SPLIT ni MERGE", True))
+                h.append(_h("CARGA", f"tipo '{v.get('tipo')}' no es SPLIT ni MERGE", True))
             if p and p == hj:
                 h.append(_h("DQ-02", "un lote no puede ser padre de sí mismo", True))
             elif p and hj and not any(x["bloquea"] for x in h) and self._alcanza(hj, p):
@@ -388,7 +388,7 @@ class _Carga:
                 h.append(_h("GR-02", "un MERGE debe indicar los kg aportados por cada padre", False))
             eid = v.get("event_id")
             if eid and eid not in self.eventos_ok:
-                h.append(_h("DQ-03", f"el evento {eid} no existe o no fue aceptado (se guarda vacío)", False))
+                h.append(_h("CARGA", f"el evento {eid} no existe o no fue aceptado (se guarda vacío)", False))
                 eid = None
             existia = False
             if (p, hj, tipo) in existentes or (p, hj, tipo) in self.gen_ok:
@@ -519,16 +519,16 @@ class _Carga:
             h, xid = [], v.get("excepcion_id")
             f, kf = _ts(v.get("ocurrido_en"))
             if not xid:
-                h.append(_h("DQ-03", "excepcion_id vacío", True))
+                h.append(_h("CARGA", "excepcion_id vacío", True))
             elif xid in vistos:
-                h.append(_h("DQ-06", f"excepcion_id {xid} repetido en el archivo", True))
+                h.append(_h("CARGA", f"excepcion_id {xid} repetido en el archivo", True))
             if not v.get("tipo"):
-                h.append(_h("DQ-03", "falta el tipo de excepción", True))
+                h.append(_h("CARGA", "falta el tipo de excepción", True))
             if kf != "ok":
                 h.append(_h("T-STD-06", f"ocurrido_en {_motivo_ts(kf)}", True))
             lid = v.get("lot_id")
             if lid and lid not in self.lotes_ok:
-                h.append(_h("DQ-03", f"el lote {lid!r} no existe (la excepción se guarda sin lote)", False))
+                h.append(_h("CARGA", f"el lote {lid!r} no existe (la excepción se guarda sin lote)", False))
                 lid = None
             existia = False
             if xid in ex and not any(x["bloquea"] for x in h):
@@ -536,7 +536,7 @@ class _Carga:
                 if (e.tipo, e.lot_id, e.ocurrido_en) == (v["tipo"], lid, f):
                     existia = True
                 else:
-                    h.append(_h("DQ-06", f"{xid} ya existe con otros datos; no se sobrescribe", True))
+                    h.append(_h("CARGA", f"{xid} ya existe con otros datos; no se sobrescribe", True))
             if xid:
                 vistos.add(xid)
             if not any(x["bloquea"] for x in h) and not existia:
@@ -551,23 +551,23 @@ class _Carga:
         for n, v in filas:
             h, cod = [], v.get("codigo_local")
             if not cod:
-                h.append(_h("DQ-03", "codigo_local vacío", True))
+                h.append(_h("CARGA", "codigo_local vacío", True))
             fuente, ok = _fuente(v.get("fuente"))
             if v.get("fuente") and not ok:
-                h.append(_h("DQ-03", f"fuente '{v['fuente']}' fuera del catálogo SRC-xx / APP-xx", False))
+                h.append(_h("CARGA", f"fuente '{v['fuente']}' fuera del catálogo SRC-xx / APP-xx", False))
             fecha = kg = None
             try:
                 fecha = _fecha(v.get("fecha"))
             except ValueError:
-                h.append(_h("DQ-03", f"fecha '{v.get('fecha')}' no es una fecha (se guarda vacía)", False))
+                h.append(_h("CARGA", f"fecha '{v.get('fecha')}' no es una fecha (se guarda vacía)", False))
             try:
                 kg = _num(v.get("kg"))
             except ValueError:
-                h.append(_h("DQ-03", f"kg '{v.get('kg')}' no es numérico (se guarda vacío)", False))
+                h.append(_h("CARGA", f"kg '{v.get('kg')}' no es numérico (se guarda vacío)", False))
             llave = (cod, fuente, fecha, kg)
             existia = llave in previos
             if llave in vistos:
-                h.append(_h("DQ-06", "código repetido en el archivo", True))
+                h.append(_h("CARGA", "código repetido en el archivo", True))
             if not any(x["bloquea"] for x in h) and not existia:
                 self.nuevo["codigo"].append(dict(codigo_local=cod, fuente=fuente, fundo=v.get("fundo"), variedad=v.get("variedad"),
                                                  fecha=fecha, kg=kg, observacion=v.get("observacion"), estado="PENDIENTE",

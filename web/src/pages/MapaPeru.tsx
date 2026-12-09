@@ -129,7 +129,7 @@ export default function MapaPeru() {
               <div className="mt-3 grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-lg bg-hoja-50 p-2"><div className="text-2xl font-black tabular-nums">{f.pallets}</div><div className="text-xs text-slate-500">pallets en la campaña</div></div>
                 <div className="rounded-lg bg-hoja-50 p-2"><div className="text-2xl font-black tabular-nums text-arandano-700">{f.lotes_en_curso}</div><div className="text-xs text-slate-500">lotes en curso</div></div>
-                <div className="rounded-lg bg-hoja-50 p-2"><div className="text-2xl font-black tabular-nums text-rojo-fg">{f.semaforo.ROJO}</div><div className="text-xs text-slate-500">pallets en rojo</div></div>
+                <div className="rounded-lg bg-hoja-50 p-2"><div className="text-2xl font-black tabular-nums text-rojo-fg">{f.semaforo.ROJO}</div><div className="text-xs text-slate-500">pallets con riesgo estimado rojo (AI-M04)</div></div>
               </div>
               <div className="mt-4">
                 <div className="etiqueta mb-1">Lotes por etapa (hoy)</div>

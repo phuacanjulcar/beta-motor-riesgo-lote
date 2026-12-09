@@ -131,6 +131,17 @@ Pantalla **Calidad del dato** (todos los roles; GAP-D02 y GAP-D03) y endpoints d
 - **Solo informa (PR-06):** no corrige datos ni cambia ningún estado de Calidad.
 - **Pendiente [DE]:** el «tramo sin lectura > 3 intervalos» de DQ-05 lo marcará AI-M01 (SILENCIO) en la Fase 6.
 
+## Estado de Calidad efectivo y HOLD heredado (Fase 4)
+
+Pantalla **Estado de Calidad** (todos los roles) y, en el detalle y la lista de lotes, una etiqueta **Estado de Calidad (STK-04) · solo lectura** separada del semáforo del modelo, que ahora se rotula **«Riesgo estimado (AI-M04) · no es estado de Calidad»**. Módulo: `api/estado.py`. Endpoints: `GET /calidad/estados` (filtros `estado`, `heredado`) y, en `GET /lotes/{id}` y `GET /lotes/{id}/calidad`, el bloque `calidad` / `estado_efectivo`.
+
+- **Solo lectura (PR-06):** ninguna ruta escribe el estado de Calidad (hay una prueba que lo comprueba). El estado lo decide STK-04 fuera de la app.
+- **Estado propio** = última decisión con autoridad (rol STK-04). Sin decisión: PENDIENTE. Una decisión de otro rol se muestra pero no cuenta (DQ-04).
+- **HOLD heredado:** los descendientes (SPLIT/MERGE y sus cajas) de un lote en HOLD siguen en HOLD hasta que STK-04 decida sobre ellos con una decisión posterior; una liberación de otro rol o anterior al HOLD no los libera. Un RECHAZADO propio no se pisa.
+- **Con el EJEMPLO:** el pallet PAL-OLM-1014-004 (el de GR-07, evento EV-1015-0059) se ve en **HOLD heredado** de SEL-OLM-1014-R04 (QA-0004), con la liberación de QA-0007 (STK-05) señalada como no válida.
+- **Los datos sintéticos** traen resultados de Calidad (mayoría LIBERADO, algunos RECHAZADO y 6 HOLD): sus descendientes también se muestran en HOLD heredado. Los 4 casos DEMO no tienen decisión de Calidad, así que muestran PENDIENTE y su riesgo estimado no cambia.
+- El semáforo de AI-M04 **nunca** cambia el estado de Calidad ni pone un lote en HOLD.
+
 ## Estructura
 
 ```

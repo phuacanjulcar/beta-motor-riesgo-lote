@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, fecha, pct, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
+import { CalidadResumen, EstadoCalidad } from "../components/EstadoCalidad";
 import { EtapaChip } from "../components/Etapas";
 
 interface Item {
   lot_id: string; alias_id: string | null; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number; merma_pct: number;
-  semaforo: string; razon_principal: string; alertas_abiertas: number; dato_confiable: boolean;
+  estado_calidad: CalidadResumen; semaforo: string; razon_principal: string; alertas_abiertas: number; dato_confiable: boolean;
   etapa_actual: string; destino: string;
 }
 interface Pagina { total: number; page: number; size: number; items: Item[] }
@@ -52,8 +53,8 @@ export default function Lotes() {
           <option value="">Todos los fundos</option>
           {["Olmos", "Pacora", "Jayanca", "Ica"].map((f) => <option key={f}>{f}</option>)}
         </select>
-        <select className="campo" value={sp.get("semaforo") ?? ""} onChange={(e) => poner("semaforo", e.target.value)} aria-label="Semáforo">
-          <option value="">Todos los semáforos</option>
+        <select className="campo" value={sp.get("semaforo") ?? ""} onChange={(e) => poner("semaforo", e.target.value)} aria-label="Riesgo estimado (AI-M04)">
+          <option value="">Todo riesgo estimado (AI-M04)</option>
           <option value="ROJO">Rojo</option>
           <option value="AMARILLO">Amarillo</option>
           <option value="VERDE">Verde</option>
@@ -87,7 +88,8 @@ export default function Lotes() {
                   <th className="px-4 py-2.5">Pallet</th>
                   <th className="px-4 py-2.5">Origen → destino</th>
                   <th className="px-4 py-2.5">Etapa</th>
-                  <th className="px-4 py-2.5">Semáforo</th>
+                  <th className="px-4 py-2.5" title="Estado decidido por STK-04, solo lectura">Estado de Calidad</th>
+                  <th className="px-4 py-2.5" title="Lo calcula el modelo AI-M04; no es el estado de Calidad">Riesgo estimado (AI-M04)</th>
                   <th className="px-4 py-2.5 text-right">Prob. rechazo</th>
                   <th className="px-4 py-2.5 text-right">Merma</th>
                   <th className="px-4 py-2.5">Razón principal</th>
@@ -102,6 +104,7 @@ export default function Lotes() {
                     </td>
                     <td className="px-4 py-2.5 text-xs">{l.fundo} → {l.destino.split(",")[0]}</td>
                     <td className="px-4 py-2.5"><EtapaChip etapa={l.etapa_actual} /></td>
+                    <td className="px-4 py-2.5"><EstadoCalidad c={l.estado_calidad} /></td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Semaforo valor={l.semaforo} />
@@ -122,8 +125,9 @@ export default function Lotes() {
               <Link key={l.lot_id} to={`/lotes/${l.lot_id}`} className="tarjeta block p-3">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-arandano-700" title={l.lot_id}>{etiqueta(l)}</span>
-                  <Semaforo valor={l.semaforo} />
+                  <EstadoCalidad c={l.estado_calidad} />
                 </div>
+                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">Riesgo estimado (AI-M04): <Semaforo valor={l.semaforo} /></div>
                 <div className="mt-1 flex items-center gap-2"><EtapaChip etapa={l.etapa_actual} /><span className="text-xs text-slate-500">{l.fundo} → {l.destino.split(",")[0]}</span></div>
                 <div className="mt-1 text-xs text-slate-500">rechazo {pct(100 * l.prob_rechazo)} · merma {pct(l.merma_pct, 2)}</div>
                 <div className="mt-1 text-sm text-slate-700">{l.razon_principal}</div>

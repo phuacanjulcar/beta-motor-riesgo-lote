@@ -15,8 +15,8 @@ from collections import defaultdict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api.models import (EventoLote, ExcepcionOperativa, GenealogiaLote, ImportFila, Importacion, LecturaTemperatura, Lote,
-                        ResultadoCalidad)
+from api import estado
+from api.models import EventoLote, ExcepcionOperativa, GenealogiaLote, ImportFila, Importacion, LecturaTemperatura, Lote
 
 REGLAS = {
     "DQ-01": ("DO-01", "Cada lote tiene un lot_id único"),
@@ -121,39 +121,10 @@ def _filas(s: Session, ids, hoja, claves) -> dict:
 
 
 def _herencia_hold(s: Session, ids, import_id) -> list[dict]:
-    """DQ-07 y GR-07. Un lote tiene HOLD propio si su última decisión de STK-04 es HOLD. Un descendiente de un lote en HOLD sigue en HOLD
-    mientras no tenga una decisión PROPIA de STK-04 posterior (GR-05, GR-06); una liberación de otro rol no lo libera."""
-    hijos = defaultdict(list)
-    for p, h in s.execute(select(GenealogiaLote.padre, GenealogiaLote.hijo).where(_filtro_import(GenealogiaLote.import_id, import_id))):
-        hijos[p].append(h)
-    decisiones = defaultdict(list)  # lot_id → [ResultadoCalidad]
-    for r in s.scalars(select(ResultadoCalidad).where(_filtro_import(ResultadoCalidad.import_id, import_id))):
-        decisiones[r.lot_id].append(r)
-
-    def valida(r):  # decisión con autoridad de Calidad
-        return r.decidido_rol == "STK-04" and r.decidido_en is not None
-
-    def ultima_valida(lot):
-        return max((r for r in decisiones.get(lot, []) if valida(r)), key=lambda r: (r.version, r.decidido_en), default=None)
-
-    holds = {l: u for l in decisiones if (u := ultima_valida(l)) and u.estado == "HOLD"}
-    hallazgos, retenido_efectivo = [], {}  # lot_id → lote HOLD del que hereda
-    for origen, u in holds.items():
-        retenido_efectivo.setdefault(origen, origen)
-        pila, visto = list(hijos.get(origen, [])), set()
-        while pila:
-            d = pila.pop()
-            if d in visto:
-                continue
-            visto.add(d)
-            propia = ultima_valida(d)
-            if propia is not None and propia.decidido_en > u.decidido_en:
-                continue  # Calidad decidió después: ese lote (y lo que sigue) ya no hereda de este HOLD
-            retenido_efectivo.setdefault(d, origen)
-            indebida = [r for r in decisiones.get(d, []) if r.estado == "LIBERADO" and not valida(r)]  # liberación sin autoridad de Calidad
-            if indebida:
-                hallazgos.append(("DQ-07", d, origen, indebida[0]))
-            pila.extend(hijos.get(d, []))
+    """DQ-07 y GR-07 sobre lo importado. La regla de herencia es la de api/estado.py (una sola implementación)."""
+    a = estado.analizar(s, import_id, solo_importado=True)
+    retenido_efectivo = a.retenido
+    hallazgos = [("DQ-07", d, origen, r) for d, origen, r in a.indebidas]
 
     out = []
     if hallazgos:

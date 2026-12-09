@@ -4,6 +4,7 @@ import { CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveCo
 import { api, fecha, pct, Sesion, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { IndicadorEtapa, OrigenDestino } from "../components/Etapas";
+import { CalidadDetalle, CalidadResumen, EstadoCalidad, ETIQUETA_RIESGO, nombreOrigen } from "../components/EstadoCalidad";
 
 interface LoteMini {
   lot_id: string; alias_id: string | null; codigo_local: string | null; tipo: string; fundo: string; variedad: string; fecha_hora: string; kg: number | null;
@@ -18,6 +19,7 @@ interface Decision { usuario: string; decision: string; comentario: string | nul
 interface AlertaT { alerta_id: number; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string; decision: Decision | null }
 interface Lectura { fecha_hora: string; valor: number | null; punto: string; equipo: string; estado: string; anomala: boolean }
 interface DetalleT {
+  calidad: CalidadDetalle; calidad_genealogia: Record<string, CalidadResumen>;
   consultado: string; es_caja: boolean; heredado_de: string | null; lote: LoteMini; mensaje?: string; hijos?: string[];
   prediccion: { prob_rechazo: number; merma_pct: number; semaforo: string; razones: Razon[]; dato_confiable: boolean; modelo: string } | null;
   etapas: EtapaT[];
@@ -75,6 +77,20 @@ function ListaEtapas({ etapas }: { etapas: EtapaT[] }) {
   );
 }
 
+function BloqueCalidad({ c }: { c: CalidadDetalle }) {
+  const alerta = c.heredado || c.decisiones_sin_autoridad.length > 0;
+  return (
+    <div className={`rounded-lg border px-3 py-2 text-sm ${c.heredado ? "border-rojo-fg bg-rojo-bg text-rojo-fg" : "border-hoja-100 bg-hoja-50 text-slate-700"}`}>
+      <div className="font-semibold">Estado de Calidad (STK-04) · solo lectura</div>
+      <p>{c.explicacion}{c.hereda_de && <> Origen del HOLD: <Link className="underline" to={`/lotes/${c.hereda_de.lot_id}`}>{nombreOrigen(c.hereda_de)}</Link>.</>}</p>
+      {c.decisiones_sin_autoridad.map((x) => (
+        <p key={x.qa_id} className="text-xs">{x.qa_id}: {x.estado} registrado por «{x.decidido_por ?? "sin aprobador"}»: solo STK-04 decide el estado, no cuenta (DQ-04).</p>
+      ))}
+      {!alerta && c.qa_id && <p className="text-xs">Registro {c.qa_id}.</p>}
+    </div>
+  );
+}
+
 function Cabecera({ d, children }: { d: DetalleT; children?: React.ReactNode }) {
   const tipo = { COSECHA: "Lote de cosecha", PROCESO: "Lote de proceso", PALLET: "Pallet" }[d.lote.tipo] ?? d.lote.tipo;
   return (
@@ -82,8 +98,11 @@ function Cabecera({ d, children }: { d: DetalleT; children?: React.ReactNode }) 
       <Link to="/lotes" className="text-sm text-arandano-700 hover:underline">← Lotes</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-tinta">{etiqueta(d.lote)}</h1>
-        {children}
+        <EstadoCalidad c={d.calidad} grande />
       </div>
+      <BloqueCalidad c={d.calidad} />
+      {children && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-hoja-100 px-3 py-2">
+        <span className="etiqueta">{ETIQUETA_RIESGO}</span>{children}</div>}
       <p className="text-sm text-slate-500">{tipo} · {d.lote.variedad} · registrado {fecha(d.lote.fecha_hora)}</p>
       <p className="break-all font-mono text-xs text-slate-400">lot_id {d.lote.lot_id}{d.lote.codigo_local ? ` · código local ${d.lote.codigo_local}` : ""}</p>
       <OrigenDestino origen={d.lote.origen} destino={d.lote.destino} />
@@ -243,10 +262,10 @@ export default function Detalle({ sesion }: { sesion: Sesion }) {
           <Flecha />
           {g.proceso && <Nodo titulo="Lote proceso (merge)" id={etiqueta(g.proceso)} sub={fecha(g.proceso.fecha_hora)} />}
           <Flecha />
-          <Nodo titulo="Pallet (split)" id={etiqueta(g.pallet!)} sub={`Semáforo ${p.semaforo}`} activo />
+          <Nodo titulo="Pallet (split)" id={etiqueta(g.pallet!)} sub={`Riesgo AI-M04 ${p.semaforo} · Calidad ${d.calidad.estado}${d.calidad.heredado ? " (heredado)" : ""}`} activo />
           <Flecha />
           <div className="rounded-lg border border-hoja-100 bg-white px-3 py-2 md:max-w-xs">
-            <div className="etiqueta">{g.cajas.length} cajas (heredan el semáforo)</div>
+            <div className="etiqueta">{g.cajas.length} cajas (heredan el riesgo estimado y el estado de Calidad del pallet)</div>
             <div className="mt-1 flex flex-wrap gap-1">
               {g.cajas.map((c) => (
                 <Link key={c.caja_id} to={`/lotes/${c.caja_id}`} title={`${c.caja_id}: ${c.semaforo}`}

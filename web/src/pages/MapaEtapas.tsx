@@ -108,7 +108,7 @@ export default function MapaEtapas() {
                   <th className="px-4 py-2">Tipo</th>
                   <th className="px-4 py-2">Origen → destino</th>
                   <th className="px-4 py-2">Llegó a la etapa</th>
-                  <th className="px-4 py-2">Riesgo</th>
+                  <th className="px-4 py-2" title="Lo calcula AI-M04; no es el estado de Calidad">Riesgo estimado (AI-M04)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hoja-100">

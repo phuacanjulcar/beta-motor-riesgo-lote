@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from api import estado
 from api.bootstrap import verificar_password
 from api.db import engine, get_session
 from api.seguridad import JWT_SECRET, bearer, requiere, usuario_actual  # noqa: F401
@@ -148,8 +149,9 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
     ids = [l.lot_id for l, _ in filas]
     abiertas = dict(s.execute(select(Alerta.lot_id, func.count()).where(Alerta.lot_id.in_(ids), Alerta.estado == "ABIERTA")
                               .group_by(Alerta.lot_id)).all())
+    calidad = estado.estados(s, ids)
     items = [dict(lot_id=l.lot_id, alias_id=l.alias_id, codigo_local=l.codigo_local, fundo=l.fundo, variedad=l.variedad,
-                  fecha_hora=l.fecha_creacion,
+                  fecha_hora=l.fecha_creacion, estado_calidad=_resumen_calidad(calidad[l.lot_id]),
                   etapa_actual=l.etapa_actual, origen=_origen(l.fundo), destino=l.destino,
                   prob_rechazo=p.prob_rechazo, merma_pct=p.merma_pct, semaforo=p.semaforo,
                   razon_principal=p.razones[0]["texto"] if p.razones else None,
@@ -182,8 +184,11 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
     alias = {l.lot_id: l.alias_id for l in [lote, proceso, *cosechas] if l}
     etapas = _etapas(eventos, lote.etapa_actual, alias)
 
+    relacionados = [x for x in [lote, proceso, *cosechas] if x]
+    calidad = estado.estados(s, [x.lot_id for x in relacionados])  # Fase 4: estado de Calidad efectivo, solo lectura
     base = dict(consultado=lot_id, es_caja=bool(caja), heredado_de=lote.lot_id if caja else None,
-                lote=_lote(lote), etapas=etapas, hijos=hijos)
+                lote=_lote(lote), etapas=etapas, hijos=hijos, calidad=calidad[lote.lot_id],
+                calidad_genealogia={k: _resumen_calidad(v) for k, v in calidad.items()})
     if lote.tipo != "PALLET":
         return dict(base, prediccion=None, lecturas=[], alertas=[],
                     mensaje="La predicción de riesgo se calcula por pallet; este lote aún no llega a empaque o ya se dividió en pallets.",
@@ -222,6 +227,10 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
             contenedor=dict(contenedor_id=cont.contenedor_id, destino=cont.destino, fecha_hora=cont.fecha_hora) if cont else None,
         ),
     )
+
+
+def _resumen_calidad(c: dict) -> dict:
+    return dict(estado=c["estado"], heredado=c["heredado"], hereda_de=c["hereda_de"])
 
 
 def _etapas(eventos, actual: str, alias: dict | None = None) -> list[dict]:
@@ -381,6 +390,27 @@ def calidad_lista(estado: str | None = None, page: int = Query(1, ge=1), size: i
     return dict(total=total, page=page, size=size, items=[dict(_calidad(r), alias_id=a) for r, a in filas])
 
 
+@app.get("/calidad/estados")
+def calidad_estados(estado_calidad: str | None = Query(None, alias="estado"), heredado: bool | None = None, page: int = Query(1, ge=1),
+                    size: int = Query(20, ge=1, le=100), s: Session = Depends(get_session), _u=Depends(usuario_actual)):
+    """Estado de Calidad EFECTIVO de los lotes con alguna decisión de Calidad o con HOLD heredado (los demás son PENDIENTE sin más).
+    Solo lectura: muestra lo que decidió STK-04 y lo que se hereda de un ancestro en HOLD (Fase 4)."""
+    a = estado.analizar(s)
+    candidatos = set(a.decisiones) | set(a.retenido)
+    lotes = {l.lot_id: l for l in s.scalars(select(Lote).where(Lote.lot_id.in_(candidatos | set(a.retenido.values()))))} if candidatos else {}
+    filas = [dict(lot_id=l, alias_id=lotes[l].alias_id, codigo_local=lotes[l].codigo_local, tipo=lotes[l].tipo, fundo=lotes[l].fundo,
+                  etapa_actual=lotes[l].etapa_actual, **estado.estado_de(a, l, lotes)) for l in candidatos if l in lotes]
+    conteo = {e: sum(1 for f in filas if f["estado"] == e and not f["heredado"]) for e in estado.ESTADOS}
+    conteo["HOLD_HEREDADO"] = sum(1 for f in filas if f["heredado"])
+    if estado_calidad:
+        filas = [f for f in filas if f["estado"] == estado_calidad.upper()]
+    if heredado is not None:
+        filas = [f for f in filas if f["heredado"] == heredado]
+    orden = {"HOLD": 0, "RECHAZADO": 1, "PENDIENTE": 2, "LIBERADO": 3}
+    filas.sort(key=lambda f: (orden[f["estado"]], not f["heredado"], f["codigo_local"] or f["lot_id"]))
+    return dict(total=len(filas), page=page, size=size, conteo=conteo, items=filas[(page - 1) * size: page * size])
+
+
 @app.get("/lotes/{lot_id}/calidad")
 def calidad_de_lote(lot_id: str, s: Session = Depends(get_session), _u=Depends(usuario_actual)):
     lote = _buscar_lote(s, lot_id)
@@ -388,7 +418,8 @@ def calidad_de_lote(lot_id: str, s: Session = Depends(get_session), _u=Depends(u
         raise HTTPException(404, "Lote no encontrado")
     hist = s.scalars(select(ResultadoCalidad).where(ResultadoCalidad.lot_id == lote.lot_id)
                      .order_by(ResultadoCalidad.version)).all()
-    return dict(lot_id=lote.lot_id, alias_id=lote.alias_id, resultados=[_calidad(r) for r in hist])
+    return dict(lot_id=lote.lot_id, alias_id=lote.alias_id, estado_efectivo=estado.estados(s, [lote.lot_id])[lote.lot_id],
+                resultados=[_calidad(r) for r in hist])
 
 
 @app.get("/referencias-locales")

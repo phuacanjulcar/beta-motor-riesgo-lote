@@ -98,7 +98,7 @@ export default function Panel({ sesion }: { sesion: Sesion }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="tarjeta p-4">
-          <h2 className="font-bold text-tinta">Pallets por semáforo y fundo</h2>
+          <h2 className="font-bold text-tinta">Pallets por riesgo estimado (AI-M04) y fundo</h2>
           <div className="mt-3 h-64">
             <ResponsiveContainer>
               <BarChart data={d.por_fundo} margin={{ left: -10 }}>

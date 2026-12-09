@@ -120,7 +120,7 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
                     {dato ? "Dato no confiable · " : ""}{TIPO[a.tipo] ?? a.tipo}
                   </span>
                   <Link to={`/lotes/${a.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={a.lot_id}>{etiqueta(a)}</Link>
-                  {a.semaforo && <Semaforo valor={a.semaforo} />}
+                  {a.semaforo && <span className="flex items-center gap-1 text-xs text-slate-500" title="Riesgo estimado por AI-M04; no es el estado de Calidad">Riesgo AI-M04 <Semaforo valor={a.semaforo} /></span>}
                   <EtapaChip etapa={a.etapa_actual} />
                   <span className="text-xs text-slate-500">{a.fundo} → {a.destino.split(",")[0]}</span>
                   <span className="ml-auto text-xs text-slate-500">{fecha(a.fecha_hora)} · {a.origen}</span>

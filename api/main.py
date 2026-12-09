@@ -1,25 +1,23 @@
 """API de solo consulta AS-06 del Motor de riesgo del lote (AC-06).
 El sistema SOLO RECOMIENDA: no existe operación para liberar lotes (PR-06)."""
-import os
 from datetime import date, datetime, time, timedelta, timezone
 
 import jwt
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from api.bootstrap import verificar_password
 from api.db import engine, get_session
+from api.seguridad import JWT_SECRET, bearer, requiere, usuario_actual  # noqa: F401
 from api.models import (Alerta, Caja, Contenedor, DecisionCalidad, EventoLote, GenealogiaLote, LecturaTemperatura, Lote,
                         ModeloVersion, Prediccion, ReferenciaLocal, ResultadoCalidad, Usuario)
 from api.tiempo import LIMA, ahora_utc
 from ml.features import marcar_lecturas
 
-JWT_SECRET = os.getenv("JWT_SECRET", "cambia-esta-clave-demo")
 TIPOS_DATO = ("VALOR_IMPOSIBLE", "SENSOR_PEGADO", "SIN_LECTURA", "ATIPICO")
 ETAPAS = {"E1": "Cosecha en fundo", "E2": "Recepción y pesaje", "E3": "Selección", "E4": "Calidad",
           "E5": "Empaque y paletizado", "E6": "Prefrío y cámara", "E7": "Despacho"}
@@ -33,30 +31,12 @@ AVISO = "Datos SINTÉTICOS generados para la demo académica; no representan ope
 
 app = FastAPI(title="Motor de riesgo del lote (AC-06) — DEMO", description=AVISO)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-bearer = HTTPBearer(auto_error=False)
 
 
 # ---------------------------------------------------------------- autenticación
 class LoginIn(BaseModel):
     usuario: str
     password: str
-
-
-def usuario_actual(cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
-    if not cred:
-        raise HTTPException(401, "Falta el token")
-    try:
-        return jwt.decode(cred.credentials, JWT_SECRET, algorithms=["HS256"])
-    except jwt.PyJWTError:
-        raise HTTPException(401, "Token inválido o vencido")
-
-
-def requiere(*roles):
-    def dep(u: dict = Depends(usuario_actual)):
-        if u["rol"] not in roles:
-            raise HTTPException(403, f"Acción permitida solo para: {', '.join(roles)}")
-        return u
-    return dep
 
 
 @app.post("/login")
@@ -441,3 +421,9 @@ def recalcular_modelo(s: Session = Depends(get_session), _u=Depends(requiere("ge
 @app.get("/salud")
 def salud():
     return {"ok": True}
+
+
+# Fase 2: importación de la plantilla de captura diaria (GAP-A01, GAP-T08)
+from api.rutas_import import router as router_import  # noqa: E402
+
+app.include_router(router_import)

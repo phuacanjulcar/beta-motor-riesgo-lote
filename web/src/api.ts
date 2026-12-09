@@ -1,5 +1,5 @@
 // Cliente mínimo de la API. El token JWT se guarda en sessionStorage.
-export type Rol = "gerencia" | "calidad" | "planta";
+export type Rol = "gerencia" | "calidad" | "planta" | "data_steward";
 export interface Sesion { token: string; usuario: string; rol: Rol; nombre: string }
 
 const BASE = import.meta.env.VITE_API_URL || "/api";
@@ -25,7 +25,7 @@ export async function api<T>(ruta: string, opts: RequestInit = {}): Promise<T> {
   const s = leerSesion();
   const r = await fetch(BASE + ruta, {
     ...opts,
-    headers: { "Content-Type": "application/json", ...(s ? { Authorization: `Bearer ${s.token}` } : {}), ...opts.headers },
+    headers: { ...(opts.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(s ? { Authorization: `Bearer ${s.token}` } : {}), ...opts.headers },
   });
   if (r.status === 401 && s) {
     guardarSesion(null);

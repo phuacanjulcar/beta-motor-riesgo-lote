@@ -11,7 +11,7 @@ from api.db import SessionLocal, engine
 from api.models import Base, Lote, ModeloVersion, Usuario
 
 USUARIOS = [("gerencia", "Gerencia General", "gerencia"), ("calidad", "Jefatura de Calidad", "calidad"),
-            ("planta", "Supervisión de Planta", "planta")]
+            ("planta", "Supervisión de Planta", "planta"), ("datasteward", "Data Steward", "data_steward")]
 
 
 def hash_password(pw: str) -> str:
@@ -64,8 +64,11 @@ def preparar():
     esperar_bd()
     migrar()
     with SessionLocal() as s:
-        if not s.scalar(select(func.count()).select_from(Usuario)):
-            s.add_all([Usuario(usuario=u, nombre=n, rol=r, password_hash=hash_password("demo123")) for u, n, r in USUARIOS])
+        existentes = set(s.scalars(select(Usuario.usuario)))  # también agrega los usuarios nuevos a una base ya creada
+        nuevos = [Usuario(usuario=u, nombre=n, rol=r, password_hash=hash_password("demo123"))
+                  for u, n, r in USUARIOS if u not in existentes]
+        if nuevos:
+            s.add_all(nuevos)
             s.commit()
         if not s.scalar(select(func.count()).select_from(Lote)):
             t = time.time()

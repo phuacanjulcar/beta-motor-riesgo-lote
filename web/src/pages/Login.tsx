@@ -33,7 +33,7 @@ export default function Login({ onLogin }: { onLogin: (s: Sesion) => void }) {
         </div>
         <label className="block space-y-1">
           <span className="etiqueta">Usuario</span>
-          <input className="campo w-full" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" placeholder="gerencia, calidad o planta" />
+          <input className="campo w-full" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" placeholder="gerencia, calidad, planta o datasteward" />
         </label>
         <label className="block space-y-1">
           <span className="etiqueta">Contraseña</span>

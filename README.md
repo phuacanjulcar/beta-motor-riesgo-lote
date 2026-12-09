@@ -72,6 +72,7 @@ Se crean automáticamente al levantar el sistema, iguales en cada copia del repo
 | Gerencia General | `gerencia` | `demo123` | Panel, lotes, etapas, mapa, modelo y botón **Recalcular** |
 | Jefatura de Calidad | `calidad` | `demo123` | Lotes, etapas, mapa y **Confirmar / Descartar** alertas |
 | Supervisión de Planta | `planta` | `demo123` | Lotes, etapas y mapa (solo lectura) |
+| Data Steward | `datasteward` | `demo123` | Lo anterior (solo lectura) y **Importar** la captura diaria |
 
 > Son credenciales de demo. Si publica la web con un enlace abierto a internet, cambie `JWT_SECRET` en `.env` y estas contraseñas.
 
@@ -105,6 +106,17 @@ Las pruebas (usan su propia base SQLite temporal) cubren la demo original (casos
 - **DO-04 `resultado_calidad`** y **DO-07 `referencia_local`** existen y son de solo lectura (`GET /calidad`, `GET /lotes/{id}/calidad`, `GET /referencias-locales`): ninguna ruta puede cambiar el estado de Calidad (PR-06).
 - **Migraciones con Alembic** (`alembic/versions`). Al arrancar, la API aplica las migraciones en una base vacía o marca la versión si las tablas ya vienen de `db/schema.sql`. Para cambiar el esquema: edite `api/models.py`, genere la migración (`alembic revision --autogenerate -m "..."`) y regenere `db/schema.sql`.
 - Si viene de una versión anterior a la Fase 1, **los ids cambian de formato**: recree la base con `docker compose down -v && docker compose up -d --build` (los datos sintéticos se regeneran con la misma semilla).
+
+## Importar la captura diaria (Fase 2)
+
+Con el usuario `datasteward`, pantalla **Importar** (o `POST /import`):
+
+- **Plantilla:** `Beta_Captura_Diaria_PLANTILLA.xlsx` se descarga desde la misma pantalla (`GET /import/plantilla`) y se acepta **tal cual**: la hoja *Instrucciones* se ignora, las 8 hojas DO-01…DO-08 se reconocen por su nombre y sus columnas por su encabezado (fila 2; los datos desde la fila 3). Una plantilla sin filas responde «Sin datos», no un error.
+- **Formatos:** un `.xlsx` con las 8 hojas, o un `.csv` por hoja (el archivo se llama como la hoja: `Lotes.csv`, `Eventos.csv`…).
+- **Nada se borra ni se corrige en silencio.** Toda fila leída queda registrada (`import_fila`) con sus valores originales y sus hallazgos. Pasa a las tablas si cumple las reglas duras; si no, queda *no cargada* con su regla (DQ-02 huérfano, DQ-03 evento incompleto, DQ-06 `event_id` duplicado…). Las fallas blandas se cargan **con marca** (p. ej. una decisión de Calidad que no es de STK-04, DQ-04; o 36 lecturas sin zona horaria, DQ-05, que se guardan suponiendo hora de Lima [DE] y quedan marcadas).
+- **Idempotente:** el mismo archivo no se vuelve a cargar; una fila ya existente e idéntica se omite; si existe pero cambió, **no se sobrescribe** (se reporta como conflicto).
+- **Qué hace con el ejemplo** (`Beta_Captura_Diaria_EJEMPLO.xlsx`, datos simulados con fallas a propósito): lee 20 lotes, 61 eventos, 15 relaciones, 7 resultados de Calidad, 5 349 lecturas, 2 contenedores, 7 códigos sin vincular y 1 excepción. Carga 5 458 filas y deja 4 *no cargadas* (2 × DQ-03, 1 × DQ-06, 1 × DQ-02) más 37 *con marca*. La evaluación completa de DQ-01…DQ-07 y su pantalla son la Fase 3.
+- Los lotes importados **no entran al modelo de riesgo** (AI-M04 se entrena solo con los datos sintéticos) ni tienen semáforo.
 
 ## Estructura
 

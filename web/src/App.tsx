@@ -9,14 +9,17 @@ import Modelo from "./pages/Modelo";
 import MapaEtapas from "./pages/MapaEtapas";
 import MapaPeru from "./pages/MapaPeru";
 import Alertas from "./pages/Alertas";
+import Importar from "./pages/Importar";
 
+const TODOS = ["gerencia", "calidad", "planta", "data_steward"];
 const MENU = [
   { a: "/panel", t: "Panel", roles: ["gerencia"] },
-  { a: "/lotes", t: "Lotes", roles: ["gerencia", "calidad", "planta"] },
-  { a: "/alertas", t: "Alertas", roles: ["gerencia", "calidad", "planta"] },
-  { a: "/etapas", t: "Etapas", roles: ["gerencia", "calidad", "planta"] },
-  { a: "/mapa", t: "Mapa", roles: ["gerencia", "calidad", "planta"] },
-  { a: "/modelo", t: "Sobre el modelo", roles: ["gerencia", "calidad", "planta"] },
+  { a: "/importar", t: "Importar", roles: ["data_steward"] },
+  { a: "/lotes", t: "Lotes", roles: TODOS },
+  { a: "/alertas", t: "Alertas", roles: TODOS },
+  { a: "/etapas", t: "Etapas", roles: TODOS },
+  { a: "/mapa", t: "Mapa", roles: TODOS },
+  { a: "/modelo", t: "Sobre el modelo", roles: TODOS },
 ];
 
 export default function App() {
@@ -32,7 +35,7 @@ export default function App() {
       />
     );
 
-  const inicio = sesion.rol === "gerencia" ? "/panel" : sesion.rol === "calidad" ? "/alertas" : "/lotes";
+  const inicio = sesion.rol === "gerencia" ? "/panel" : sesion.rol === "calidad" ? "/alertas" : sesion.rol === "data_steward" ? "/importar" : "/lotes";
   return (
     <div className="flex min-h-screen flex-col pb-14">
       <header className="sticky top-0 z-20 border-b border-hoja-100 bg-white/95 backdrop-blur">
@@ -61,7 +64,7 @@ export default function App() {
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-slate-600 sm:inline">
-              {sesion.nombre} · <strong className="capitalize">{sesion.rol}</strong>
+              {sesion.nombre} · <strong className="capitalize">{sesion.rol.replace("_", " ")}</strong>
             </span>
             <button
               className="btn-sec px-3 py-1.5"
@@ -79,6 +82,7 @@ export default function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         <Routes>
           <Route path="/panel" element={sesion.rol === "gerencia" ? <Panel sesion={sesion} /> : <Navigate to="/lotes" />} />
+          <Route path="/importar" element={sesion.rol === "data_steward" ? <Importar /> : <Navigate to={inicio} />} />
           <Route path="/lotes" element={<Lotes />} />
           <Route path="/lotes/:id" element={<Detalle sesion={sesion} />} />
           <Route path="/alertas" element={<Alertas sesion={sesion} />} />

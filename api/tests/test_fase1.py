@@ -21,7 +21,7 @@ def _sesion():
 
 def test_lot_id_ulid_unico_con_prefijo_de_fundo(client):
     with _sesion() as s:
-        ids = list(s.scalars(select(Lote.lot_id)))
+        ids = list(s.scalars(select(Lote.lot_id).where(Lote.import_id.is_(None))))  # lo importado trae sus propios ids
     assert len(ids) == len(set(ids)) > 1000  # DQ-01
     assert all(len(i) >= 26 and es_lot_id(i) for i in ids)
     assert {i.split("-")[0] for i in ids} == PREFIJOS
@@ -34,7 +34,7 @@ def test_alias_y_codigo_local_son_distintos_del_lot_id(client):
         assert l and es_lot_id(l.lot_id) and l.tipo == "PALLET"
         cosecha = s.scalar(select(Lote).where(Lote.tipo == "COSECHA", Lote.codigo_local.is_not(None)))
         assert cosecha.codigo_local not in (cosecha.lot_id, cosecha.alias_id)
-        sin_alias = s.scalar(select(func.count()).select_from(Lote).where(Lote.alias_id.is_(None)))
+        sin_alias = s.scalar(select(func.count()).select_from(Lote).where(Lote.alias_id.is_(None), Lote.import_id.is_(None)))
     assert sin_alias == 0
 
 

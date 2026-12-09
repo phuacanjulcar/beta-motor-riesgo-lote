@@ -374,7 +374,7 @@ def _identidad_y_trazabilidad(g: "_Gen", asign: dict) -> dict:
     g.calidad = []
 
     def calidad(alias, estado, cuando, obs):
-        g.calidad.append(dict(lot_id=nuevo[alias], estado=estado, version=1, decidido_en=cuando, decidido_por="calidad",
+        g.calidad.append(dict(qa_id=f"QA-S{len(g.calidad) + 1:05d}", lot_id=nuevo[alias], estado=estado, version=1, decidido_en=cuando, decidido_por="calidad",
                               decidido_rol="STK-04", brix=round(float(rid.uniform(11, 15)), 1),
                               firmeza=round(float(rid.uniform(150, 230)), 0), observacion=obs))
     for l in g.lotes:

@@ -93,7 +93,7 @@ export default function Lotes() {
             <table className="w-full text-sm">
               <thead className="bg-hoja-50 text-left">
                 <tr className="etiqueta">
-                  <th className="px-4 py-2.5">Pallet</th>
+                  <th className="px-4 py-2.5">Lote</th>
                   <th className="px-4 py-2.5">Origen → destino</th>
                   <th className="px-4 py-2.5">Etapa</th>
                   <th className="px-4 py-2.5" title="Estado decidido por STK-04, solo lectura">Estado de Calidad</th>
@@ -144,7 +144,10 @@ export default function Lotes() {
             ))}
           </div>
           <div className="flex items-center justify-between text-sm">
-            <span className="text-slate-500">{d.total.toLocaleString("es-PE")} pallets · página {page} de {paginas}</span>
+            <span className="text-slate-500">
+              {d.total.toLocaleString("es-PE")} {d.total === 1 ? "lote" : "lotes"}{!sp.get("tipo") && !d.items.some((l) => l.tipo !== "PALLET") ? " (pallets)" : ""} · página {page} de {paginas}
+              {!sp.get("tipo") && d.items.some((l) => l.tipo !== "PALLET") && " · incluye lotes de otro tipo hallados por una correspondencia (DO-07) aprobada"}
+            </span>
             <div className="flex gap-2">
               <button className="btn-sec" disabled={page <= 1} onClick={() => poner("page", String(page - 1))}>Anterior</button>
               <button className="btn-sec" disabled={page >= paginas} onClick={() => poner("page", String(page + 1))}>Siguiente</button>

@@ -97,6 +97,7 @@ export default function Brechas() {
       <p className="text-xs text-slate-500">
         «Con hallazgos» no es un fallo del sistema: indica que los datos cargados incumplen el indicador (en el archivo de ejemplo hay fallas puestas a propósito).
         «Fuera del alcance» es infraestructura (GAP-A03, T02, T03, T05, T07) o decisión del Board (GAP-B03).
+        «Atendida» no significa cerrada: una brecha solo la cierra el Board con datos reales.
       </p>
     </div>
   );

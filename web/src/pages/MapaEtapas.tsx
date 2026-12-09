@@ -45,6 +45,7 @@ export default function MapaEtapas() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-tinta">Mapa de etapas</h1>
+          <p className="text-sm text-slate-500">Brechas que atiende: GAP-B02 (etapas E1–E7)</p>
           <p className="text-sm text-slate-500">
             Dónde está hoy cada lote. {r && <>{r.total.toLocaleString("es-PE")} lotes en total · <strong>{enCurso}</strong> en curso.</>} Seleccione una etapa para ver sus lotes.
           </p>

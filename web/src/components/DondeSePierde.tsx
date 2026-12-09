@@ -15,7 +15,7 @@ export default function DondeSePierde({ etapas, porFundo }: { etapas: MermaEtapa
     <div className="tarjeta p-4">
       <h2 className="font-bold text-tinta">¿Dónde se pierde la fruta?</h2>
       <p className="text-xs text-slate-500">
-        Pérdida estimada por etapa, en % del peso. La espera se calcula con la regla del caso (≈0,3 % por hora antes de enfriar);
+        Pérdida estimada por etapa, en % del peso. La espera se calcula con la regla del caso (≈0,3 % por hora antes de enfriar: <strong>estimado [DE]</strong>, no medido);
         la cámara es el resto de la merma que estima el modelo. Datos sintéticos.
       </p>
 

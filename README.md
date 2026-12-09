@@ -177,6 +177,16 @@ En la pantalla **Cadena de frío**, cada alerta abierta la cierran **STK-03 (usu
 - **AI-M02 no se entrena con estas etiquetas:** hoy solo miden qué tan útiles son sus avisos (es un método estadístico, no un modelo entrenado).
 - **No cambia la Calidad (PR-06):** cerrar una alerta no cambia el estado de Calidad de ningún lote.
 
+## Brechas, indicadores y merma/rechazo (Fase 8)
+
+- **Gap Register:** `docs/gap_register.csv` es el índice consolidado B/C/D v0.3 tal como se recibió (19 GAP: B01–B05, D01–D03, A01–A03, T01–T08). La app lo lee sin cambiar IDs, nombres, prioridad ni decisión (también va dentro de la imagen de la API).
+- **Estado de la app = columna aparte** (no existe en el register): `atendida`, `con hallazgos` (los datos cargados incumplen el indicador), `fuera del alcance` (infraestructura: A03, T02, T03, T05, T07; decisión del Board: B03) o `sin datos`.
+- **Pantalla Brechas** (`GET /brechas`, todos los roles, solo lectura): cada GAP con su indicador calculado sobre lo cargado y la pantalla que lo atiende. Cada pantalla muestra «Brechas que atiende: GAP-…».
+- **Indicadores** (`GET /indicadores`): SM-01 historial de un lote (meta ≤ 35 min; se muestra el tiempo real medido en ms), SM-02 pallets con E1–E7 en su linaje (≥ 85 %), SM-03 hijos sin padre, SM-06 mermas con etapa y tipo (100 %). Usan los datos importados si los hay; si no, los sintéticos.
+- **Merma y rechazo** (`GET /kpi/merma`, pantalla *Merma y rechazo*): `% merma = Σ merma_kg ÷ Σ kg cosechados`; `% rechazo = kg de lotes RECHAZADO ÷ kg cosechados`. Por etapa E1–E7, por tipo M1–M4 y por fundo según el `kg_aportado` de la genealogía (un lote sin padre queda «sin origen»). Los nombres de M1–M4 no están definidos en las fuentes: solo se muestran los códigos.
+- **«estimado [DE]»:** el reparto del Panel «¿Dónde se pierde la fruta?» (≈0,3 % por hora antes de enfriar) es un supuesto, no una medición; los datos sintéticos no traen `merma_kg`.
+- **No cambia la Calidad (PR-06):** estos endpoints no escriben nada.
+
 ## Estructura
 
 ```

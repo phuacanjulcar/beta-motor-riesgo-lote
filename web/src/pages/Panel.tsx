@@ -58,6 +58,7 @@ export default function Panel({ sesion }: { sesion: Sesion }) {
         <div>
           <h1 className="text-2xl font-bold text-tinta">Panel de gerencia</h1>
           <p className="text-sm text-slate-500">{d.total_pallets.toLocaleString("es-PE")} pallets evaluados</p>
+          <p className="text-sm text-slate-500">Brechas que atiende: GAP-B05 (merma por etapa y tipo; ver «Merma y rechazo» con datos importados)</p>
         </div>
         {sesion.rol === "gerencia" && (
           <div className="text-right">
@@ -75,7 +76,7 @@ export default function Panel({ sesion }: { sesion: Sesion }) {
           detalle={`${d.n_rojo} en rojo y ${d.n_amarillo} en amarillo`} />
         <Kpi titulo="Rechazo estimado" valor={pct(d.rechazo_estimado_pct)} tono={cumple ? "text-verde-fg" : "text-rojo-fg"}
           detalle={`Meta ≤ ${pct(d.meta_rechazo_pct, 0)} · ${cumple ? "cumple" : "no cumple"} · línea base ${d.linea_base_pct[0]}–${d.linea_base_pct[1]} %`} />
-        <Kpi titulo="Merma estimada" valor={pct(d.merma_estimada_pct, 2)} detalle="Promedio por pallet (≈0,3 % por hora sin frío)" />
+        <Kpi titulo="Merma estimada" valor={pct(d.merma_estimada_pct, 2)} detalle="Estimado [DE] · promedio por pallet (≈0,3 % por hora sin frío)" />
         <Link to="/alertas" className="block rounded-xl transition hover:-translate-y-0.5 hover:shadow-md">
           <Kpi titulo="Alertas abiertas" valor={String(d.alertas_abiertas)} tono="text-arandano-700"
             detalle={`${d.alertas_dato_abiertas} por dato no confiable · ver bandeja →`} />

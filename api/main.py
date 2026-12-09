@@ -480,7 +480,7 @@ def recalcular_modelo(s: Session = Depends(get_session), _u=Depends(requiere("ge
 
 @app.get("/salud")
 def salud():
-    return {"ok": True, "fase": 7}
+    return {"ok": True, "fase": 8}
 
 
 # Fase 2: importación de la plantilla de captura diaria (GAP-A01, GAP-T08)
@@ -502,3 +502,8 @@ app.include_router(router_traza)
 from api.rutas_frio import router as router_frio  # noqa: E402
 
 app.include_router(router_frio)
+
+# Fase 8: brechas (GAP), indicadores SM y KPI de merma
+from api.rutas_brechas import router as router_brechas  # noqa: E402
+
+app.include_router(router_brechas)

@@ -52,6 +52,7 @@ export default function MapaPeru() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-tinta">Mapa de origen</h1>
+        <p className="text-sm text-slate-500">Brechas que atiende: GAP-B02 (origen por fundo)</p>
         <p className="text-sm text-slate-500">Pase el cursor o toque un fundo para ver sus lotes. Ubicación referencial.</p>
       </div>
       <AvisoSintetico />

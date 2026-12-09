@@ -10,6 +10,7 @@ COPY alembic alembic
 COPY alembic.ini alembic.ini
 COPY data data
 COPY ml ml
+COPY docs/gap_register.csv docs/gap_register.csv
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 # Al iniciar: crea tablas, siembra usuarios, genera datos sintéticos, entrena y predice (solo si la BD está vacía)

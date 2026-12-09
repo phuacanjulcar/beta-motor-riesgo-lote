@@ -41,6 +41,7 @@ export default function Lotes() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-tinta">Lotes</h1>
+        <p className="text-sm text-slate-500">Brechas que atiende: GAP-B01 (lot_id) · GAP-B02 (linaje) · GAP-D01 (hijos con padre) · GAP-A02 (búsqueda rápida)</p>
         <p className="text-sm text-slate-500">Ordenados de mayor a menor riesgo estimado; los lotes importados salen al final con el riesgo «sin estimar». Busque por lot_id, código local, caja o contenedor.</p>
       </div>
 

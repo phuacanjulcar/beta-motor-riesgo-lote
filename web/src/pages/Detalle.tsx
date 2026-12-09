@@ -101,6 +101,7 @@ function Cabecera({ d, children }: { d: DetalleT; children?: React.ReactNode }) 
         <h1 className="text-2xl font-bold text-tinta">{etiqueta(d.lote)}</h1>
         <EstadoCalidad c={d.calidad} grande />
       </div>
+      <p className="text-sm text-slate-500">Brechas que atiende: GAP-B02 (linaje E1–E7) · GAP-D01 (padres e hijos) · GAP-A02 (historial del lote)</p>
       <BloqueCalidad c={d.calidad} />
       {children && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-hoja-100 px-3 py-2">
         <span className="etiqueta">{ETIQUETA_RIESGO}</span>{children}</div>}

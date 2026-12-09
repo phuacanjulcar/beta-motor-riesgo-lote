@@ -26,6 +26,7 @@ export default function Modelo() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-tinta">Sobre el modelo</h1>
+        <p className="text-sm text-slate-500">Brechas que atiende: GAP-B05 (merma) · GAP-T06 (interfaces de modelos)</p>
         <p className="text-sm text-slate-500">Última actualización: {new Date(m.fecha).toLocaleString("es-PE")}</p>
       </div>
       <AvisoSintetico />

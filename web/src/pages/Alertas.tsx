@@ -71,6 +71,7 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-tinta">Alertas</h1>
+        <p className="text-sm text-slate-500">Brechas que atiende: GAP-B04 (alertas con causa y cierre)</p>
         <p className="text-sm text-slate-500">
           {esCalidad
             ? "Revise cada alerta y confírmela o descártela. La decisión queda registrada con su usuario y la hora. La liberación del lote se decide fuera del sistema."

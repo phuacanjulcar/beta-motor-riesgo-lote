@@ -19,6 +19,7 @@ from ml.features import FEATURES, cargar, marcar_lecturas, variables_pallet
 
 UMBRAL_ROJO = 0.25
 UMBRAL_AMARILLO = 0.08
+MIN_HISTORICO = 40  # pallets con resultado conocido necesarios para entrenar (mitad en prueba, con ambas clases)
 TIPOS_DATO = ("VALOR_IMPOSIBLE", "SENSOR_PEGADO", "SIN_LECTURA", "ATIPICO")
 
 
@@ -65,6 +66,11 @@ def _metricas_negocio(y, p):
 def recalcular(session: Session) -> dict:
     engine = session.get_bind()
     lotes, gen, ev, lec = cargar(engine)
+    # Fase 0: base vacía o histórico insuficiente → no se entrena (antes fallaba con quantile sobre un histórico vacío)
+    resultados = lotes.loc[lotes["tipo"] == "PALLET", "resultado_rechazo"].dropna()
+    if len(resultados) < MIN_HISTORICO or resultados.nunique() < 2 or lec.empty:
+        return dict(sin_historico=True, datos_sinteticos=True, pallets_con_resultado=int(len(resultados)),
+                    minimo_requerido=MIN_HISTORICO, mensaje="Sin histórico suficiente para entrenar el modelo.")
     lec = marcar_lecturas(lec)
     df = variables_pallet(lotes, gen, ev, lec)
 

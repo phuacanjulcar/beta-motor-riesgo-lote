@@ -50,7 +50,8 @@ def preparar():
         if not s.scalar(select(func.count()).select_from(ModeloVersion)):
             t = time.time()
             m = recalcular(s)
-            print(f"Modelo entrenado: {m['modelo_elegido']} ({time.time() - t:.0f}s)", flush=True)
+            print(m["mensaje"] if m.get("sin_historico") else f"Modelo entrenado: {m['modelo_elegido']} ({time.time() - t:.0f}s)",
+                  flush=True)
 
 
 if __name__ == "__main__":

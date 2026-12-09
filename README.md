@@ -37,7 +37,7 @@ La primera vez tarda unos minutos (descarga e instalación). Al arrancar, la API
 
 - Web: <http://localhost:3000>
 - API (documentación interactiva): <http://localhost:8000/docs>
-- PostgreSQL: `localhost:5432` (base `beta`, usuario `beta`, clave `beta`)
+- PostgreSQL: `localhost:5433` (base `beta`, usuario `beta`, clave `beta`)
 
 Variables de entorno (opcional, copie `.env.example` a `.env`): `DATABASE_URL`, `JWT_SECRET`.
 

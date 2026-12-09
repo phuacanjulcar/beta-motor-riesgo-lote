@@ -6,7 +6,7 @@ services:
       POSTGRES_DB: beta
       POSTGRES_USER: beta
       POSTGRES_PASSWORD: beta
-    ports: ["5432:5432"]
+    ports: ["5433:5432"]
     volumes:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - pgdata:/var/lib/postgresql/data

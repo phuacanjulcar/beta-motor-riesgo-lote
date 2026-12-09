@@ -2,6 +2,7 @@
 El sistema SOLO RECOMIENDA: no existe operación para liberar lotes (PR-06)."""
 from datetime import date, datetime, time, timedelta, timezone
 
+import os
 import jwt
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -33,7 +34,9 @@ FUNDOS = {  # ubicación referencial de cada fundo (lat, lon) para el mapa
 AVISO = "Datos SINTÉTICOS generados para la demo académica; no representan operaciones reales de Beta."
 
 app = FastAPI(title="Motor de riesgo del lote (AC-06) — DEMO", description=AVISO)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# CORS restringido: la web habla con la API por el mismo origen (nginx /api); solo se permiten los orígenes de CORS_ORIGINS.
+ORIGENES = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",") if o.strip() and o.strip() != "*"]
+app.add_middleware(CORSMiddleware, allow_origins=ORIGENES, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 
 # ---------------------------------------------------------------- autenticación
@@ -139,10 +142,12 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
     # Fase 5: también los lotes importados, que no tienen Prediccion (riesgo «sin estimar»). Sin `tipo`: solo pallets;
     # con tipo=TODOS (o COSECHA/PROCESO) se busca en lotes de cualquier tipo; q busca por lot_id, alias, código local, caja o contenedor.
     base = select(Lote, Prediccion).outerjoin(Prediccion, Prediccion.lot_id == Lote.lot_id)
+    # DO-07: el código local de una correspondencia aprobada también encuentra su lote (aunque no sea un pallet)
+    por_ref = Lote.lot_id.in_(select(ReferenciaLocal.lot_id).where(ReferenciaLocal.codigo_local.ilike(f"%{q.strip()}%"))) if q else None
     if tipo and tipo.upper() != "TODOS":
         base = base.where(Lote.tipo == tipo.upper())
     elif not tipo:
-        base = base.where(Lote.tipo == "PALLET")
+        base = base.where(or_(Lote.tipo == "PALLET", por_ref) if q else Lote.tipo == "PALLET")
     if fundo:
         base = base.where(Lote.fundo == fundo)
     if semaforo and semaforo.upper() == "SIN_ESTIMAR":
@@ -158,7 +163,7 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
     if q:
         patron = f"%{q.strip()}%"
         base = base.where(or_(Lote.lot_id.ilike(patron), Lote.alias_id.ilike(patron), Lote.codigo_local.ilike(patron),
-                              Lote.contenedor_id.ilike(patron),
+                              Lote.contenedor_id.ilike(patron), por_ref,
                               Lote.lot_id.in_(select(Caja.pallet_id).where(Caja.caja_id.ilike(patron))),
                               Lote.lot_id.in_(select(EventoLote.lot_id).where(EventoLote.contenedor_id.ilike(patron)))))
     total = s.scalar(select(func.count()).select_from(base.subquery()))
@@ -480,7 +485,7 @@ def recalcular_modelo(s: Session = Depends(get_session), _u=Depends(requiere("ge
 
 @app.get("/salud")
 def salud():
-    return {"ok": True, "fase": 9}
+    return {"ok": True, "fase": 10}
 
 
 # Fase 2: importación de la plantilla de captura diaria (GAP-A01, GAP-T08)

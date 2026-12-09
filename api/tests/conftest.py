@@ -3,6 +3,7 @@ import os
 import tempfile
 
 _tmp = tempfile.mkdtemp()
+os.environ["JWT_SECRET"] = "clave-de-pruebas-solo-para-pytest-0123456789"
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 
 import pytest  # noqa: E402

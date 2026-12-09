@@ -27,7 +27,14 @@ Prototipo académico (no es para producción) de una web privada con machine lea
   - En Ubuntu: `sudo apt install docker-compose-v2` y agregar su usuario al grupo docker (`sudo usermod -aG docker $USER`, luego cerrar sesión y volver a entrar).
 - ~3 GB libres para las imágenes. Solo se necesita internet la primera vez (para descargar imágenes y paquetes); después funciona sin conexión.
 
-## Levantar (un comando)
+## Levantar
+
+**Antes de la primera vez**, cree el archivo `.env` (no se sube al repositorio) con una clave propia para firmar las sesiones. Sin `JWT_SECRET` la API **no arranca** y `docker compose` se detiene con un aviso:
+
+```bash
+cp .env.example .env        # y edite JWT_SECRET (16 caracteres o más); por ejemplo con:  openssl rand -hex 32
+```
+En PowerShell: `Copy-Item .env.example .env` y reemplace `CAMBIE_ESTA_CLAVE` por una cadena propia (la clave de ejemplo se rechaza).
 
 ```bash
 docker compose up --build
@@ -37,9 +44,9 @@ La primera vez tarda unos minutos (descarga e instalación). Al arrancar, la API
 
 - Web: <http://localhost:3000>
 - API (documentación interactiva): <http://localhost:8000/docs>
-- PostgreSQL: `localhost:5433` (base `beta`, usuario `beta`, clave `beta`)
+- PostgreSQL: `localhost:5433` desde su equipo (base `beta`, usuario `beta`, clave `beta`; el 5433 evita chocar con un PostgreSQL local en el 5432)
 
-Variables de entorno (opcional, copie `.env.example` a `.env`): `DATABASE_URL`, `JWT_SECRET`.
+Variables de entorno (`.env`): `JWT_SECRET` (**obligatoria**), `DATABASE_URL` y `CORS_ORIGINS` (orígenes permitidos por CORS; por defecto `http://localhost:3000` y `http://localhost:5173`, nunca `*`; la web empaquetada llama a la API por el mismo origen vía nginx y no lo necesita).
 
 La web ya viene compilada en `web/dist` (así Docker no descarga Node ni paquetes npm). Si cambia el código de `web/src`, vuelva a compilarla antes de levantar: `cd web && npm install && npm run build`.
 
@@ -56,6 +63,7 @@ Si `docker compose build` falla con `additional privileges requested: pass "--al
    ```powershell
    git clone https://github.com/USUARIO/beta-motor-riesgo-lote.git
    cd beta-motor-riesgo-lote
+   Copy-Item .env.example .env   # y ponga su propia clave en JWT_SECRET
    docker compose up --build
    ```
 5. Abra http://localhost:3000.
@@ -71,12 +79,12 @@ Se crean automáticamente al levantar el sistema, iguales en cada copia del repo
 
 | Cargo que representa | Usuario | Contraseña | Qué ve / puede hacer |
 |---|---|---|---|
-| Gerencia General | `gerencia` | `demo123` | Panel, lotes, etapas, mapa, modelo y botón **Recalcular** |
-| Jefatura de Calidad | `calidad` | `demo123` | Lotes, etapas, mapa y **Confirmar / Descartar** alertas |
-| Supervisión de Planta | `planta` | `demo123` | Lotes, etapas y mapa (solo lectura) |
-| Data Steward | `datasteward` | `demo123` | Lo anterior (solo lectura) y **Importar** la captura diaria |
+| Gerencia General | `gerencia` | `demo123` | Panel, lotes, etapas, mapa, modelo, brechas, merma y rechazo, calidad del dato, cadena de frío (precisión y exportación) y botón **Recalcular** |
+| Jefatura de Calidad | `calidad` | `demo123` | Lo de lectura y **Confirmar / Descartar** alertas (también cerrar alertas de frío, STK-04) |
+| Supervisión de Planta | `planta` | `demo123` | Lo de lectura y **cerrar alertas de frío** con su causa (STK-03) |
+| Data Steward | `datasteward` | `demo123` | Lo de lectura, **Importar** la captura diaria y **Correspondencias** (aprobar o descartar las sugerencias de AI-M03) |
 
-> Son credenciales de demo. Si publica la web con un enlace abierto a internet, cambie `JWT_SECRET` en `.env` y estas contraseñas.
+> Son credenciales de **demo**, iguales en cada copia (las siembra `api/bootstrap.py`; no hay pantalla para cambiarlas). Nadie puede liberar un lote: ningún rol tiene esa acción. No publique esta demo en internet sin cambiar las contraseñas sembradas y la `JWT_SECRET`.
 
 ## Guion de demo (5 minutos)
 
@@ -90,11 +98,41 @@ Se crean automáticamente al levantar el sistema, iguales en cada copia del repo
 8. **(1:00) Cadena de frío (datos importados):** con `datasteward` importe el EJEMPLO; en **Cadena de frío**, punto CAM-OLM-01: AI-M02 avisa hacia las 02:50 y la regla de umbral a las 04:25 («ML anticipó 95 min»). Diga que **AI-M02 es un método estadístico robusto (mediana y MAD), no un modelo entrenado**, y que la regla de umbral es el respaldo y no se aplica en el túnel. Entre como `planta` y cierre la alerta: **Confirmar** con la causa «Compresor»; se actualiza la precisión y puede exportar las etiquetas. Ni la alerta ni su cierre cambian el estado de Calidad.
 9. **(0:15) Sobre el modelo:** "de cada 10 lotes rechazados, el modelo avisó de X", falsas alarmas por cada 100 lotes y error medio de merma. Comparación entre regresión logística y Random Forest.
 
+### Ampliación del guion con los datos importados (≈ 4 min más)
+
+10. **(0:45) Calidad del dato y HOLD heredado:** en **Calidad del dato**, DQ-01…DQ-07 y GR-07; en **Estado de Calidad**, el pallet de GR-07 aparece en HOLD heredado. Los datos con fallas se cargan y se **marcan**, nunca se corrigen ni se borran.
+11. **(0:45) Lotes y trazabilidad:** busque por código local (`PAL-OLM-1014-006`, una caja o un contenedor); el lote importado sale con riesgo «sin estimar». En el detalle, la genealogía y las etapas E1–E7 cubiertas.
+12. **(0:45) Correspondencias (`datasteward`):** AI-M03 propone el lote correcto en primer lugar para los 6 códigos escritos a mano y dice «sin candidato confiable» para `OLM9-1014-J77`. Apruebe uno con **Aprobar #1**: solo así se crea la ReferenciaLocal (DO-07); el lote se encuentra después buscando ese código en **Lotes**. AI-M03 es un método de similitud, no un modelo entrenado.
+13. **(1:00) Brechas y Merma y rechazo:** **Brechas** lista las 19 GAP del Gap Register con su estado y su indicador (SM-01 con el tiempo real medido, SM-02, SM-03, SM-06). **Merma y rechazo**: % merma = Σ merma_kg ÷ Σ kg cosechados, % rechazo = kg RECHAZADO ÷ kg cosechados, por etapa E1–E7, tipo M1–M4 (A-06) y fundo; el reparto de 0,3 %/h del Panel está rotulado «estimado [DE]».
+
+## Pantallas y brechas que atienden
+
+| Pantalla | Ruta | Roles | GAP |
+|---|---|---|---|
+| Panel | `/panel` | gerencia | B05 |
+| Importar | `/importar` | data_steward | A01 · T08 |
+| Correspondencias | `/correspondencias` | data_steward | B01 · D01 · D03 |
+| Cadena de frío | `/cadena-de-frio` | todos | B02 · B04 · T01 · T04 · T06 |
+| Estado de Calidad | `/estado-calidad` | todos | D02 · D03 |
+| Calidad del dato | `/calidad-del-dato` | todos | D02 · D03 |
+| Brechas | `/brechas` | todos | las 19 GAP |
+| Merma y rechazo | `/merma-rechazo` | todos | B05 · B02 |
+| Lotes | `/lotes` | todos | B01 · B02 · D01 · A02 |
+| Detalle del lote | `/lotes/:id` | todos | B02 · D01 · A02 |
+| Alertas | `/alertas` | todos | B04 |
+| Etapas | `/etapas` | todos | B02 |
+| Mapa | `/mapa` | todos | B02 |
+| Sobre el modelo | `/modelo` | todos | B05 · T06 |
+
+Fuera del alcance de esta demo: A03, T02, T03, T05, T07 (infraestructura) y B03 (decisión del Board).
+
 ## Pruebas
 
 ```bash
 docker compose run --rm api pytest -q api/tests
 ```
+
+Para que corran también las pruebas que leen archivos del repositorio (README, compose, `.env.example`), móntelos: `docker compose run --rm -v ./docker-compose.yml:/app/docker-compose.yml:ro -v ./.env.example:/app/.env.example:ro -v ./README.md:/app/README.md:ro api pytest -q api/tests`; sin el montaje se omiten esas pocas pruebas.
 
 Las pruebas (usan su propia base SQLite temporal) cubren la demo original (casos DEMO, herencia a cajas, permisos, trazabilidad, merma y alertas) y la Fase 1 (`api/tests/test_fase1.py`: ids, zonas horarias, DO-04 y DO-07). En concreto:
 - los 4 casos DEMO dan el resultado esperado;
@@ -215,6 +253,10 @@ Desarrollo sin Docker (opcional): `DATABASE_URL=sqlite:///./beta_demo.db python 
 - Datos **100 % sintéticos**: las métricas solo muestran que el flujo funciona, no la precisión real.
 - Modelo simple con 5 variables; umbrales del semáforo fijados a mano (ROJO ≥ 25 %, AMARILLO ≥ 8 %).
 - Cajas simplificadas (12 por pallet); sin integración con sensores ni con un ERP reales.
-- Login básico para la demo (sin gestión de usuarios ni HTTPS).
+- Login básico para la demo: usuarios sembrados, sin gestión de usuarios, sin HTTPS y sin cierre de sesión en el servidor (el token vence a las 8 horas).
+- AI-M02 (cadena de frío) y AI-M03 (correspondencias) son **métodos estadísticos / de similitud por reglas, no modelos entrenados**; sus umbrales (z ≥ 3, confianza ≥ 0,6, pesos) los fijó el equipo y deben validarse con datos reales y con Calidad / el Data Steward.
+- Los datos importados provienen de un archivo de ejemplo con fallas puestas a propósito: los estados «con hallazgos» de Brechas son esperables ahí y no miden la operación real.
+- Los supuestos marcados **[DE]** (por ejemplo ≈0,3 % de pérdida por hora de espera) son estimaciones, no mediciones.
+- La web se compila fuera de Docker: tras editar `web/src`, recompile `web/dist` (Node 18+) y vuelva a construir la imagen `web`.
 
 **Siguiente paso:** un piloto con datos reales de un fundo, un túnel y una cámara para recalibrar el modelo y los umbrales con Calidad.

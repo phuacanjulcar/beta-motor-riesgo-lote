@@ -7,7 +7,7 @@ import { EtapaChip } from "../components/Etapas";
 interface Decision { usuario: string; decision: string; comentario: string | null; fecha: string }
 interface Alerta {
   alerta_id: number; lot_id: string; alias_id: string | null; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string;
-  decision: Decision | null; fundo: string; etapa_actual: string; destino: string; semaforo: string | null;
+  decision: Decision | null; fundo: string; etapa_actual: string; destino: string | null; semaforo: string | null;
 }
 interface Pagina { total: number; page: number; size: number; items: Alerta[]; conteo: Record<string, number> }
 
@@ -123,7 +123,7 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
                   <Link to={`/lotes/${a.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={a.lot_id}>{etiqueta(a)}</Link>
                   {a.semaforo && <span className="flex items-center gap-1 text-xs text-slate-500" title="Riesgo estimado por AI-M04; no es el estado de Calidad">Riesgo AI-M04 <Semaforo valor={a.semaforo} /></span>}
                   <EtapaChip etapa={a.etapa_actual} />
-                  <span className="text-xs text-slate-500">{a.fundo} → {a.destino.split(",")[0]}</span>
+                  <span className="text-xs text-slate-500">{a.fundo} → {(a.destino ?? "sin destino").split(",")[0]}</span>
                   <span className="ml-auto text-xs text-slate-500">{fecha(a.fecha_hora)} · {a.origen}</span>
                 </div>
                 <p className="mt-2 text-sm text-slate-700">{a.descripcion}</p>

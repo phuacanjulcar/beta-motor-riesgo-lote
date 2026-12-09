@@ -280,7 +280,7 @@ export default function Detalle({ sesion }: { sesion: Sesion }) {
           {g.contenedor ? (
             <Nodo titulo="Contenedor" id={g.contenedor.contenedor_id} sub={`Destino ${g.contenedor.destino}`} />
           ) : (
-            <Nodo titulo="Contenedor" id="Aún sin asignar" sub={`Destino previsto ${d.lote.destino}`} />
+            <Nodo titulo="Contenedor" id="Aún sin asignar" sub={`Destino previsto ${d.lote.destino ?? "sin destino"}`} />
           )}
         </div>
       </div>

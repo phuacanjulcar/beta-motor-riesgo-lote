@@ -5,7 +5,19 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-JWT_SECRET = os.getenv("JWT_SECRET", "cambia-esta-clave-demo")
+PROHIBIDOS = {"", "cambia-esta-clave-demo", "CAMBIE_ESTA_CLAVE", "changeme", "secret"}
+
+
+def validar_secreto(valor: str | None) -> str:
+    """JWT_SECRET es obligatorio (viene de .env): sin valor, con la clave de ejemplo o muy corto, la API no arranca."""
+    v = (valor or "").strip()
+    if v in PROHIBIDOS or v.upper().startswith("CAMBIE") or len(v) < 16:
+        raise RuntimeError("Falta JWT_SECRET: copie .env.example a .env y ponga una clave propia de 16 caracteres o más "
+                           "(por ejemplo: openssl rand -hex 32). La clave de ejemplo no se acepta.")
+    return v
+
+
+JWT_SECRET = validar_secreto(os.getenv("JWT_SECRET"))
 bearer = HTTPBearer(auto_error=False)
 
 

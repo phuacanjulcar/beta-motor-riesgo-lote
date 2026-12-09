@@ -8,7 +8,7 @@ import { EtapaChip } from "../components/Etapas";
 interface Item {
   lot_id: string; alias_id: string | null; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number | null; merma_pct: number | null; tipo: string; codigo_local: string | null; riesgo: string;
   estado_calidad: CalidadResumen; semaforo: string | null; razon_principal: string | null; alertas_abiertas: number; dato_confiable: boolean;
-  etapa_actual: string; destino: string;
+  etapa_actual: string; destino: string | null;
 }
 interface Pagina { total: number; page: number; size: number; items: Item[] }
 
@@ -110,7 +110,7 @@ export default function Lotes() {
                       <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{l.alias_id || l.codigo_local || l.lot_id}</Link>
                       <div className="whitespace-nowrap text-xs text-slate-500">{l.tipo} · {fecha(l.fecha_hora)}</div>
                     </td>
-                    <td className="px-4 py-2.5 text-xs">{l.fundo} → {l.destino.split(",")[0]}</td>
+                    <td className="px-4 py-2.5 text-xs">{l.fundo} → {(l.destino ?? "sin destino").split(",")[0]}</td>
                     <td className="px-4 py-2.5"><EtapaChip etapa={l.etapa_actual} /></td>
                     <td className="px-4 py-2.5"><EstadoCalidad c={l.estado_calidad} /></td>
                     <td className="px-4 py-2.5">
@@ -136,7 +136,7 @@ export default function Lotes() {
                   <EstadoCalidad c={l.estado_calidad} />
                 </div>
                 <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">Riesgo estimado (AI-M04): {l.semaforo ? <Semaforo valor={l.semaforo} /> : "sin estimar"}</div>
-                <div className="mt-1 flex items-center gap-2"><EtapaChip etapa={l.etapa_actual} /><span className="text-xs text-slate-500">{l.fundo} → {l.destino.split(",")[0]}</span></div>
+                <div className="mt-1 flex items-center gap-2"><EtapaChip etapa={l.etapa_actual} /><span className="text-xs text-slate-500">{l.fundo} → {(l.destino ?? "sin destino").split(",")[0]}</span></div>
                 <div className="mt-1 text-xs text-slate-500">{l.prob_rechazo === null ? "riesgo sin estimar" : `rechazo ${pct(100 * l.prob_rechazo)} · merma ${pct(l.merma_pct ?? 0, 2)}`}</div>
                 <div className="mt-1 text-sm text-slate-700">{l.razon_principal ?? ""}</div>
                 {!l.dato_confiable && <div className="mt-1 text-xs font-bold text-arandano-700">Dato no confiable</div>}

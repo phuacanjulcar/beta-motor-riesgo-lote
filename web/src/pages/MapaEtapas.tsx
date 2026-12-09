@@ -119,7 +119,7 @@ export default function MapaEtapas() {
                       <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{etiqueta(l)}</Link>
                     </td>
                     <td className="px-4 py-2">{TIPO[l.tipo] ?? l.tipo}</td>
-                    <td className="px-4 py-2 text-slate-700">{l.origen} → {l.destino}</td>
+                    <td className="px-4 py-2 text-slate-700">{l.origen} → {l.destino ?? "sin destino"}</td>
                     <td className="whitespace-nowrap px-4 py-2 text-slate-500">{l.ultimo_evento ? fecha(l.ultimo_evento) : "—"}</td>
                     <td className="px-4 py-2">
                       {l.semaforo ? (

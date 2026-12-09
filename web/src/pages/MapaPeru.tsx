@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, pct } from "../api";
+import { api, pct, etiqueta } from "../api";
 import AvisoSintetico from "../components/AvisoSintetico";
 import Semaforo from "../components/Semaforo";
 import { EtapaChip, ETAPAS } from "../components/Etapas";
@@ -8,7 +8,7 @@ import { EtapaChip, ETAPAS } from "../components/Etapas";
 interface Fundo {
   fundo: string; region: string; lat: number; lon: number; pallets: number; lotes_en_curso: number;
   semaforo: Record<string, number>; etapas: Record<string, number>; destinos: Record<string, number>;
-  en_curso: { lot_id: string; etapa: string; semaforo: string; prob_rechazo: number; destino: string }[];
+  en_curso: { lot_id: string; alias_id: string | null; etapa: string; semaforo: string; prob_rechazo: number; destino: string }[];
 }
 
 // Proyección simple lon/lat → coordenadas del SVG (mapa referencial, no a escala cartográfica)
@@ -166,7 +166,7 @@ export default function MapaPeru() {
                 <ul className="mt-2 divide-y divide-hoja-100">
                   {f.en_curso.map((l) => (
                     <li key={l.lot_id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-                      <Link to={`/lotes/${l.lot_id}`} className="w-32 font-semibold text-arandano-700 hover:underline">{l.lot_id}</Link>
+                      <Link to={`/lotes/${l.lot_id}`} className="w-32 font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{etiqueta(l)}</Link>
                       <EtapaChip etapa={l.etapa} />
                       <Semaforo valor={l.semaforo} />
                       <span className="tabular-nums text-xs text-slate-500">{pct(100 * l.prob_rechazo)}</span>

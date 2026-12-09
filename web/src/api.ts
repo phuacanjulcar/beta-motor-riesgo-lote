@@ -39,5 +39,8 @@ export async function api<T>(ruta: string, opts: RequestInit = {}): Promise<T> {
 }
 
 export const pct = (x: number, d = 1) => `${x.toFixed(d).replace(".", ",")} %`;
+// Las horas llegan en UTC (con zona); se muestran siempre en hora de Lima.
 export const fecha = (s: string) =>
-  new Date(s).toLocaleString("es-PE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(s).toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+// El lot_id real es un ULID de 32 caracteres; en pantalla se muestra el alias legible y el lot_id queda en el tooltip.
+export const etiqueta = (x: { lot_id: string; alias_id?: string | null }) => x.alias_id || x.lot_id;

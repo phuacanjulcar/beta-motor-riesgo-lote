@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, fecha, pct } from "../api";
+import { api, fecha, pct, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { EtapaChip } from "../components/Etapas";
 
 interface Item {
-  lot_id: string; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number; merma_pct: number;
+  lot_id: string; alias_id: string | null; fundo: string; variedad: string; fecha_hora: string; prob_rechazo: number; merma_pct: number;
   semaforo: string; razon_principal: string; alertas_abiertas: number; dato_confiable: boolean;
   etapa_actual: string; destino: string;
 }
@@ -97,7 +97,7 @@ export default function Lotes() {
                 {d.items.map((l) => (
                   <tr key={l.lot_id} className="hover:bg-hoja-50">
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline">{l.lot_id}</Link>
+                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{etiqueta(l)}</Link>
                       <div className="whitespace-nowrap text-xs text-slate-500">{fecha(l.fecha_hora)}</div>
                     </td>
                     <td className="px-4 py-2.5 text-xs">{l.fundo} → {l.destino.split(",")[0]}</td>
@@ -121,7 +121,7 @@ export default function Lotes() {
             {d.items.map((l) => (
               <Link key={l.lot_id} to={`/lotes/${l.lot_id}`} className="tarjeta block p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-arandano-700">{l.lot_id}</span>
+                  <span className="font-semibold text-arandano-700" title={l.lot_id}>{etiqueta(l)}</span>
                   <Semaforo valor={l.semaforo} />
                 </div>
                 <div className="mt-1 flex items-center gap-2"><EtapaChip etapa={l.etapa_actual} /><span className="text-xs text-slate-500">{l.fundo} → {l.destino.split(",")[0]}</span></div>

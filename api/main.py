@@ -1,7 +1,7 @@
 """API de solo consulta AS-06 del Motor de riesgo del lote (AC-06).
 El sistema SOLO RECOMIENDA: no existe operación para liberar lotes (PR-06)."""
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import jwt
 import pandas as pd
@@ -9,13 +9,14 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from api.bootstrap import verificar_password
 from api.db import engine, get_session
 from api.models import (Alerta, Caja, Contenedor, DecisionCalidad, EventoLote, GenealogiaLote, LecturaTemperatura, Lote,
-                        ModeloVersion, Prediccion, Usuario)
+                        ModeloVersion, Prediccion, ReferenciaLocal, ResultadoCalidad, Usuario)
+from api.tiempo import LIMA, ahora_utc
 from ml.features import marcar_lecturas
 
 JWT_SECRET = os.getenv("JWT_SECRET", "cambia-esta-clave-demo")
@@ -69,6 +70,11 @@ def login(body: LoginIn, s: Session = Depends(get_session)):
 
 
 # ---------------------------------------------------------------- utilidades
+def _buscar_lote(s: Session, ident: str) -> Lote | None:
+    """Por lot_id (ULID) o por alias_id (el id de la demo anterior: así los enlaces antiguos siguen funcionando)."""
+    return s.get(Lote, ident) or s.scalar(select(Lote).where(Lote.alias_id == ident))
+
+
 def _lotes_no_confiables(s: Session) -> set[str]:
     q = select(Alerta.lot_id).where(Alerta.tipo.in_(TIPOS_DATO), Alerta.estado != "DESCARTADA")
     return set(s.scalars(q))
@@ -150,18 +156,20 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
     if etapa:
         base = base.where(Lote.etapa_actual == etapa.upper())
     if fecha_desde:
-        base = base.where(Lote.fecha_hora >= datetime.combine(fecha_desde, datetime.min.time()))
+        base = base.where(Lote.fecha_creacion >= datetime.combine(fecha_desde, time.min, tzinfo=LIMA))
     if fecha_hasta:
-        base = base.where(Lote.fecha_hora < datetime.combine(fecha_hasta + timedelta(days=1), datetime.min.time()))
+        base = base.where(Lote.fecha_creacion < datetime.combine(fecha_hasta + timedelta(days=1), time.min, tzinfo=LIMA))
     if q:
-        base = base.where(Lote.lot_id.ilike(f"%{q.strip()}%"))
+        patron = f"%{q.strip()}%"
+        base = base.where(or_(Lote.lot_id.ilike(patron), Lote.alias_id.ilike(patron), Lote.codigo_local.ilike(patron)))
     total = s.scalar(select(func.count()).select_from(base.subquery()))
     filas = s.execute(base.order_by(Prediccion.prob_rechazo.desc()).offset((page - 1) * size).limit(size)).all()
     no_conf = _lotes_no_confiables(s)
     ids = [l.lot_id for l, _ in filas]
     abiertas = dict(s.execute(select(Alerta.lot_id, func.count()).where(Alerta.lot_id.in_(ids), Alerta.estado == "ABIERTA")
                               .group_by(Alerta.lot_id)).all())
-    items = [dict(lot_id=l.lot_id, fundo=l.fundo, variedad=l.variedad, fecha_hora=l.fecha_hora,
+    items = [dict(lot_id=l.lot_id, alias_id=l.alias_id, codigo_local=l.codigo_local, fundo=l.fundo, variedad=l.variedad,
+                  fecha_hora=l.fecha_creacion,
                   etapa_actual=l.etapa_actual, origen=_origen(l.fundo), destino=l.destino,
                   prob_rechazo=p.prob_rechazo, merma_pct=p.merma_pct, semaforo=p.semaforo,
                   razon_principal=p.razones[0]["texto"] if p.razones else None,
@@ -172,7 +180,7 @@ def lotes(fundo: str | None = None, semaforo: str | None = None, etapa: str | No
 @app.get("/lotes/{lot_id}")
 def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usuario_actual)):
     caja = s.get(Caja, lot_id)
-    lote = s.get(Lote, caja.pallet_id if caja else lot_id)
+    lote = s.get(Lote, caja.pallet_id) if caja else _buscar_lote(s, lot_id)
     if not lote:
         raise HTTPException(404, "Lote no encontrado")
     padres = lambda h: list(s.scalars(select(GenealogiaLote.padre).where(GenealogiaLote.hijo == h)))
@@ -190,8 +198,9 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
     cosechas = [s.get(Lote, c) for c in cosechas_ids]
 
     ids_eventos = [lote.lot_id] + ([proceso_id] if proceso_id else []) + cosechas_ids
-    eventos = s.scalars(select(EventoLote).where(EventoLote.lot_id.in_(ids_eventos)).order_by(EventoLote.fecha_hora)).all()
-    etapas = _etapas(eventos, lote.etapa_actual)
+    eventos = s.scalars(select(EventoLote).where(EventoLote.lot_id.in_(ids_eventos)).order_by(EventoLote.ocurrido_en)).all()
+    alias = {l.lot_id: l.alias_id for l in [lote, proceso, *cosechas] if l}
+    etapas = _etapas(eventos, lote.etapa_actual, alias)
 
     base = dict(consultado=lot_id, es_caja=bool(caja), heredado_de=lote.lot_id if caja else None,
                 lote=_lote(lote), etapas=etapas, hijos=hijos)
@@ -221,7 +230,7 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
     alertas = []
     for a in s.scalars(select(Alerta).where(Alerta.lot_id == pallet_id).order_by(Alerta.alerta_id)):
         d = s.scalar(select(DecisionCalidad).where(DecisionCalidad.alerta_id == a.alerta_id))
-        alertas.append(_alerta(a, d))
+        alertas.append(_alerta(a, d, lote.alias_id))
 
     return dict(
         base, prediccion=_pred_dict(pred, no_conf) if pred else None, lecturas=lecturas, alertas=alertas,
@@ -235,15 +244,17 @@ def lote_detalle(lot_id: str, s: Session = Depends(get_session), _u=Depends(usua
     )
 
 
-def _etapas(eventos, actual: str) -> list[dict]:
+def _etapas(eventos, actual: str, alias: dict | None = None) -> list[dict]:
     """Una fila por etapa E1..E7 (sin duplicados); E1 agrupa los lotes de cosecha que se unieron."""
     filas = []
     for codigo, nombre in ETAPAS.items():
         evs = [e for e in eventos if e.etapa == codigo]
         estado = "actual" if codigo == actual else "hecha" if codigo < actual else "pendiente"
         filas.append(dict(etapa=codigo, nombre=nombre, estado=estado,
-                          fecha_hora=evs[0].fecha_hora if evs else None,
-                          eventos=[dict(lot_id=e.lot_id, fecha_hora=e.fecha_hora, detalle=e.detalle) for e in evs]))
+                          fecha_hora=evs[0].ocurrido_en if evs else None,
+                          eventos=[dict(lot_id=e.lot_id, alias_id=(alias or {}).get(e.lot_id), fecha_hora=e.ocurrido_en,
+                                        registrado_en=e.registrado_en, detalle=e.detalle, rol=e.rol_responsable,
+                                        fuente=e.fuente, punto=e.punto) for e in evs]))
     return filas
 
 
@@ -252,7 +263,8 @@ def _origen(fundo: str) -> str:
 
 
 def _lote(l: Lote) -> dict:
-    return dict(lot_id=l.lot_id, tipo=l.tipo, fundo=l.fundo, variedad=l.variedad, fecha_hora=l.fecha_hora, kg=l.kg,
+    return dict(lot_id=l.lot_id, alias_id=l.alias_id, codigo_local=l.codigo_local, tipo=l.tipo, fundo=l.fundo,
+                planta=l.planta, variedad=l.variedad, fecha_hora=l.fecha_creacion, kg=l.kg, n_jabas=l.n_jabas,
                 origen=_origen(l.fundo), destino=l.destino, etapa_actual=l.etapa_actual,
                 despachado=l.etapa_actual == "E7")
 
@@ -283,9 +295,9 @@ def etapa_lotes(etapa: str, fundo: str | None = None, page: int = Query(1, ge=1)
     if fundo:
         q = q.where(Lote.fundo == fundo)
     total = s.scalar(select(func.count()).select_from(q.subquery()))
-    filas = s.scalars(q.order_by(Lote.fecha_hora.desc()).offset((page - 1) * size).limit(size)).all()
+    filas = s.scalars(q.order_by(Lote.fecha_creacion.desc()).offset((page - 1) * size).limit(size)).all()
     preds = {p.lot_id: p for p in s.scalars(select(Prediccion).where(Prediccion.lot_id.in_([l.lot_id for l in filas])))}
-    ult = dict(s.execute(select(EventoLote.lot_id, func.max(EventoLote.fecha_hora))
+    ult = dict(s.execute(select(EventoLote.lot_id, func.max(EventoLote.ocurrido_en))
                          .where(EventoLote.lot_id.in_([l.lot_id for l in filas])).group_by(EventoLote.lot_id)).all())
     items = [dict(_lote(l), ultimo_evento=ult.get(l.lot_id),
                   semaforo=preds[l.lot_id].semaforo if l.lot_id in preds else None,
@@ -296,7 +308,7 @@ def etapa_lotes(etapa: str, fundo: str | None = None, page: int = Query(1, ge=1)
 @app.get("/mapa")
 def mapa(s: Session = Depends(get_session), _u=Depends(usuario_actual)):
     """Resumen por fundo para el mapa del Perú: pallets, semáforo, etapas y destinos."""
-    pal = pd.read_sql(select(Lote.lot_id, Lote.fundo, Lote.destino, Lote.etapa_actual, Prediccion.semaforo,
+    pal = pd.read_sql(select(Lote.lot_id, Lote.alias_id, Lote.fundo, Lote.destino, Lote.etapa_actual, Prediccion.semaforo,
                              Prediccion.prob_rechazo)
                       .join(Prediccion, Prediccion.lot_id == Lote.lot_id), engine)
     vivos = pd.read_sql(select(Lote.fundo, Lote.etapa_actual).where(Lote.lot_id.not_in(select(GenealogiaLote.padre))), engine)
@@ -310,14 +322,14 @@ def mapa(s: Session = Depends(get_session), _u=Depends(usuario_actual)):
             semaforo={k: int((g["semaforo"] == k).sum()) for k in ("VERDE", "AMARILLO", "ROJO")},
             etapas={k: int((v["etapa_actual"] == k).sum()) for k in ETAPAS},
             destinos={k: int(n) for k, n in g["destino"].value_counts().items()},
-            en_curso=[dict(lot_id=r.lot_id, etapa=r.etapa_actual, semaforo=r.semaforo, prob_rechazo=r.prob_rechazo,
+            en_curso=[dict(lot_id=r.lot_id, alias_id=r.alias_id, etapa=r.etapa_actual, semaforo=r.semaforo, prob_rechazo=r.prob_rechazo,
                            destino=r.destino) for r in en_curso.head(8).itertuples()],
         ))
     return dict(aviso=AVISO, fundos=salida)
 
 
-def _alerta(a: Alerta, d: DecisionCalidad | None) -> dict:
-    return dict(alerta_id=a.alerta_id, lot_id=a.lot_id, tipo=a.tipo, origen=a.origen, descripcion=a.descripcion,
+def _alerta(a: Alerta, d: DecisionCalidad | None, alias_id: str | None = None) -> dict:
+    return dict(alerta_id=a.alerta_id, lot_id=a.lot_id, alias_id=alias_id, tipo=a.tipo, origen=a.origen, descripcion=a.descripcion,
                 fecha_hora=a.fecha_hora, estado=a.estado,
                 decision=dict(usuario=d.usuario, decision=d.decision, comentario=d.comentario, fecha=d.fecha) if d else None)
 
@@ -340,7 +352,7 @@ def listar_alertas(estado: str | None = "ABIERTA", tipo: str | None = None, fund
     ids = [a.alerta_id for a, _ in filas]
     decisiones = {d.alerta_id: d for d in s.scalars(select(DecisionCalidad).where(DecisionCalidad.alerta_id.in_(ids)))}
     preds = {p.lot_id: p for p in s.scalars(select(Prediccion).where(Prediccion.lot_id.in_([l.lot_id for _, l in filas])))}
-    items = [dict(_alerta(a, decisiones.get(a.alerta_id)), fundo=l.fundo, etapa_actual=l.etapa_actual, destino=l.destino,
+    items = [dict(_alerta(a, decisiones.get(a.alerta_id), l.alias_id), fundo=l.fundo, etapa_actual=l.etapa_actual, destino=l.destino,
                   semaforo=preds[l.lot_id].semaforo if l.lot_id in preds else None) for a, l in filas]
     conteo = dict(s.execute(select(Alerta.estado, func.count()).group_by(Alerta.estado)).all())
     return dict(total=total, page=page, size=size, items=items,
@@ -363,11 +375,52 @@ def decidir(alerta_id: int, body: DecisionIn, s: Session = Depends(get_session),
         raise HTTPException(404, "Alerta no encontrada")
     if a.estado != "ABIERTA":
         raise HTTPException(409, "La alerta ya fue decidida")
-    d = DecisionCalidad(alerta_id=a.alerta_id, usuario=u["sub"], decision=dec, comentario=body.comentario, fecha=datetime.now())
+    d = DecisionCalidad(alerta_id=a.alerta_id, usuario=u["sub"], decision=dec, comentario=body.comentario, fecha=ahora_utc())
     a.estado = "CONFIRMADA" if dec == "CONFIRMA" else "DESCARTADA"
     s.add(d)
     s.commit()
     return _alerta(a, d)
+
+
+# ---------------------------------------------------------------- DO-04 y DO-07: SOLO LECTURA (PR-06 / GR-04)
+def _calidad(r: ResultadoCalidad) -> dict:
+    return dict(qa_id=r.qa_id, lot_id=r.lot_id, estado=r.estado, version=r.version, decidido_en=r.decidido_en,
+                decidido_por=r.decidido_por, decidido_rol=r.decidido_rol, brix=r.brix, firmeza=r.firmeza,
+                observacion=r.observacion)
+
+
+@app.get("/calidad")
+def calidad_lista(estado: str | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                  s: Session = Depends(get_session), _u=Depends(usuario_actual)):
+    """DO-04 ResultadoCalidad. La app solo MUESTRA lo que decidió STK-04; no hay forma de crear ni cambiar un estado."""
+    q = select(ResultadoCalidad, Lote.alias_id).join(Lote, Lote.lot_id == ResultadoCalidad.lot_id)
+    if estado:
+        q = q.where(ResultadoCalidad.estado == estado.upper())
+    total = s.scalar(select(func.count()).select_from(q.subquery()))
+    filas = s.execute(q.order_by(ResultadoCalidad.decidido_en.desc()).offset((page - 1) * size).limit(size)).all()
+    return dict(total=total, page=page, size=size, items=[dict(_calidad(r), alias_id=a) for r, a in filas])
+
+
+@app.get("/lotes/{lot_id}/calidad")
+def calidad_de_lote(lot_id: str, s: Session = Depends(get_session), _u=Depends(usuario_actual)):
+    lote = _buscar_lote(s, lot_id)
+    if not lote:
+        raise HTTPException(404, "Lote no encontrado")
+    hist = s.scalars(select(ResultadoCalidad).where(ResultadoCalidad.lot_id == lote.lot_id)
+                     .order_by(ResultadoCalidad.version)).all()
+    return dict(lot_id=lote.lot_id, alias_id=lote.alias_id, resultados=[_calidad(r) for r in hist])
+
+
+@app.get("/referencias-locales")
+def referencias_locales(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                        s: Session = Depends(get_session), _u=Depends(usuario_actual)):
+    """DO-07 ReferenciaLocal: correspondencias código local → lot_id ya aprobadas por el Data Steward."""
+    total = s.scalar(select(func.count()).select_from(ReferenciaLocal))
+    filas = s.scalars(select(ReferenciaLocal).order_by(ReferenciaLocal.aprobado_en.desc())
+                      .offset((page - 1) * size).limit(size)).all()
+    return dict(total=total, page=page, size=size,
+                items=[dict(codigo_local=r.codigo_local, fuente=r.fuente, lot_id=r.lot_id, aprobado_por=r.aprobado_por,
+                            aprobado_en=r.aprobado_en) for r in filas])
 
 
 # ---------------------------------------------------------------- modelo

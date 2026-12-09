@@ -26,9 +26,11 @@ def test_pallet_hereda_su_estado_a_las_cajas(client):
     pallet = client.get("/lotes/DEMO-ESPERA", headers=h).json()
     cajas = pallet["genealogia"]["cajas"]
     assert len(cajas) > 0
-    assert all(c["semaforo"] == "ROJO" and c["heredado_de"] == "DEMO-ESPERA" for c in cajas)
+    lot_id = pallet["lote"]["lot_id"]  # Fase 1: el id real es un ULID; "DEMO-ESPERA" es su alias
+    assert pallet["lote"]["alias_id"] == "DEMO-ESPERA"
+    assert all(c["semaforo"] == "ROJO" and c["heredado_de"] == lot_id for c in cajas)
     caja = client.get(f"/lotes/{cajas[0]['caja_id']}", headers=h).json()
-    assert caja["es_caja"] and caja["heredado_de"] == "DEMO-ESPERA"
+    assert caja["es_caja"] and caja["heredado_de"] == lot_id
     assert caja["prediccion"]["semaforo"] == "ROJO"
 
 

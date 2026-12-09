@@ -92,11 +92,19 @@ Se crean automáticamente al levantar el sistema, iguales en cada copia del repo
 docker compose run --rm api pytest -q api/tests
 ```
 
-Las 4 pruebas (usan su propia base SQLite temporal):
+Las pruebas (usan su propia base SQLite temporal) cubren la demo original (casos DEMO, herencia a cajas, permisos, trazabilidad, merma y alertas) y la Fase 1 (`api/tests/test_fase1.py`: ids, zonas horarias, DO-04 y DO-07). En concreto:
 - los 4 casos DEMO dan el resultado esperado;
 - el pallet hereda su estado a sus cajas;
 - el rol `planta` no puede decidir alertas (403) y no existe una operación para "liberar";
 - trazabilidad: cada etapa aparece una sola vez en el detalle, el lote indica su etapa actual, origen y destino, y el mapa de etapas cuadra con la lista filtrada.
+
+## Identidad, tiempo y migraciones (Fase 1)
+
+- **`lot_id`** es un ULID con prefijo de fundo (p. ej. `OLM01-01KB9…`, 32 caracteres), único e inmutable. El **`codigo_local`** es lo que se escribe en origen (solo en lotes de cosecha). El **`alias_id`** conserva el id de la demo anterior (`PAL-00001-A`, `DEMO-OK`…): los enlaces `/lotes/DEMO-OK` siguen funcionando y la web muestra el alias, con el `lot_id` en el detalle.
+- Todas las horas se guardan en **UTC con zona (timestamptz)** y la web las muestra en hora de Lima. Una hora sin zona se rechaza al guardar.
+- **DO-04 `resultado_calidad`** y **DO-07 `referencia_local`** existen y son de solo lectura (`GET /calidad`, `GET /lotes/{id}/calidad`, `GET /referencias-locales`): ninguna ruta puede cambiar el estado de Calidad (PR-06).
+- **Migraciones con Alembic** (`alembic/versions`). Al arrancar, la API aplica las migraciones en una base vacía o marca la versión si las tablas ya vienen de `db/schema.sql`. Para cambiar el esquema: edite `api/models.py`, genere la migración (`alembic revision --autogenerate -m "..."`) y regenere `db/schema.sql`.
+- Si viene de una versión anterior a la Fase 1, **los ids cambian de formato**: recree la base con `docker compose down -v && docker compose up -d --build` (los datos sintéticos se regeneran con la misma semilla).
 
 ## Estructura
 
@@ -106,6 +114,7 @@ ml/     variables, anomalías (reglas + Isolation Forest), modelos, SHAP y métr
 api/    FastAPI + SQLAlchemy + JWT; bootstrap al iniciar; tests/
 web/    React + Vite + TypeScript + Tailwind + Recharts (nginx en Docker)
 db/     schema.sql (tablas en PostgreSQL)
+alembic/ migraciones del esquema
 docs/   arquitectura.md y GUIA_DEL_PROYECTO.md (guía completa con diagramas)
 ```
 

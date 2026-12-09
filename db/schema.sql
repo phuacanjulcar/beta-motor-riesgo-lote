@@ -1,17 +1,21 @@
 -- Esquema de la base (PostgreSQL). Generado desde api/models.py; se ejecuta al crear el contenedor db.
--- Objetos de datos: DO-01 lote, DO-02 evento_lote, DO-03 genealogia_lote, DO-05 lectura_temperatura, DO-08 alerta.
+-- Las migraciones (Alembic) viven en alembic/versions; al arrancar, la API marca esta base con la versión actual.
+-- Objetos de datos: DO-01 lote, DO-02 evento_lote, DO-03 genealogia_lote, DO-04 resultado_calidad, DO-05 lectura_temperatura,
+-- DO-06 contenedor, DO-07 referencia_local, DO-08 alerta.
 
 CREATE TABLE contenedor (
 	contenedor_id VARCHAR(30) NOT NULL, 
+	planta VARCHAR(40), 
+	booking VARCHAR(30), 
 	destino VARCHAR(40) NOT NULL, 
-	fecha_hora TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha_hora TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (contenedor_id)
 );
 
 
 CREATE TABLE modelo_version (
 	id SERIAL NOT NULL, 
-	fecha TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha TIMESTAMP WITH TIME ZONE NOT NULL, 
 	metricas JSON NOT NULL, 
 	PRIMARY KEY (id)
 );
@@ -27,12 +31,18 @@ CREATE TABLE usuario (
 
 
 CREATE TABLE lote (
-	lot_id VARCHAR(30) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
+	alias_id VARCHAR(40), 
+	codigo_local VARCHAR(40), 
 	tipo VARCHAR(10) NOT NULL, 
 	fundo VARCHAR(20) NOT NULL, 
+	planta VARCHAR(40), 
 	variedad VARCHAR(30) NOT NULL, 
-	fecha_hora TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha_creacion TIMESTAMP WITH TIME ZONE NOT NULL, 
 	kg FLOAT, 
+	n_jabas INTEGER, 
+	fuente VARCHAR(10), 
+	registrado_por VARCHAR(40), 
 	contenedor_id VARCHAR(30), 
 	destino VARCHAR(40) NOT NULL, 
 	descarte_pct FLOAT, 
@@ -43,18 +53,20 @@ CREATE TABLE lote (
 	FOREIGN KEY(contenedor_id) REFERENCES contenedor (contenedor_id)
 );
 
-CREATE INDEX ix_lote_tipo ON lote (tipo);
-CREATE INDEX ix_lote_fecha_hora ON lote (fecha_hora);
 CREATE INDEX ix_lote_fundo ON lote (fundo);
+CREATE INDEX ix_lote_fecha_creacion ON lote (fecha_creacion);
 CREATE INDEX ix_lote_etapa_actual ON lote (etapa_actual);
+CREATE INDEX ix_lote_codigo_local ON lote (codigo_local);
+CREATE INDEX ix_lote_tipo ON lote (tipo);
+CREATE UNIQUE INDEX ix_lote_alias_id ON lote (alias_id);
 
 CREATE TABLE alerta (
 	alerta_id SERIAL NOT NULL, 
-	lot_id VARCHAR(30) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
 	tipo VARCHAR(20) NOT NULL, 
 	origen VARCHAR(20) NOT NULL, 
 	descripcion VARCHAR(300) NOT NULL, 
-	fecha_hora TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha_hora TIMESTAMP WITH TIME ZONE NOT NULL, 
 	estado VARCHAR(12) NOT NULL, 
 	PRIMARY KEY (alerta_id), 
 	CONSTRAINT uq_alerta_lote_tipo UNIQUE (lot_id, tipo), 
@@ -66,7 +78,7 @@ CREATE INDEX ix_alerta_lot_id ON alerta (lot_id);
 
 CREATE TABLE caja (
 	caja_id VARCHAR(40) NOT NULL, 
-	pallet_id VARCHAR(30) NOT NULL, 
+	pallet_id VARCHAR(40) NOT NULL, 
 	peso_kg FLOAT NOT NULL, 
 	PRIMARY KEY (caja_id), 
 	FOREIGN KEY(pallet_id) REFERENCES lote (lot_id)
@@ -76,52 +88,52 @@ CREATE INDEX ix_caja_pallet_id ON caja (pallet_id);
 
 CREATE TABLE evento_lote (
 	event_id VARCHAR(50) NOT NULL, 
-	lot_id VARCHAR(30) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
 	etapa VARCHAR(3) NOT NULL, 
-	fecha_hora TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	tipo_evento VARCHAR(30), 
+	ocurrido_en TIMESTAMP WITH TIME ZONE NOT NULL, 
+	registrado_en TIMESTAMP WITH TIME ZONE, 
+	punto VARCHAR(30), 
+	contenedor_id VARCHAR(30), 
+	rol_responsable VARCHAR(40), 
+	fuente VARCHAR(10), 
+	merma_kg FLOAT, 
+	tipo_merma VARCHAR(2), 
 	detalle VARCHAR(200), 
 	PRIMARY KEY (event_id), 
-	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
+	FOREIGN KEY(lot_id) REFERENCES lote (lot_id), 
+	FOREIGN KEY(contenedor_id) REFERENCES contenedor (contenedor_id)
 );
 
 CREATE INDEX ix_evento_lote_lot_id ON evento_lote (lot_id);
 
-CREATE TABLE genealogia_lote (
-	id SERIAL NOT NULL, 
-	padre VARCHAR(30) NOT NULL, 
-	hijo VARCHAR(30) NOT NULL, 
-	tipo VARCHAR(10) NOT NULL, 
-	PRIMARY KEY (id), 
-	FOREIGN KEY(padre) REFERENCES lote (lot_id), 
-	FOREIGN KEY(hijo) REFERENCES lote (lot_id)
-);
-
-CREATE INDEX ix_genealogia_lote_hijo ON genealogia_lote (hijo);
-CREATE INDEX ix_genealogia_lote_padre ON genealogia_lote (padre);
-
 CREATE TABLE lectura_temperatura (
 	id SERIAL NOT NULL, 
-	lot_id VARCHAR(30) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
 	equipo VARCHAR(20) NOT NULL, 
+	tipo_equipo VARCHAR(30), 
 	punto VARCHAR(12) NOT NULL, 
+	zona VARCHAR(12), 
+	contenedor_id VARCHAR(30), 
 	valor FLOAT, 
-	fecha_hora TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha_hora TIMESTAMP WITH TIME ZONE NOT NULL, 
 	estado VARCHAR(12) NOT NULL, 
 	PRIMARY KEY (id), 
-	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
+	FOREIGN KEY(lot_id) REFERENCES lote (lot_id), 
+	FOREIGN KEY(contenedor_id) REFERENCES contenedor (contenedor_id)
 );
 
 CREATE INDEX ix_lectura_temperatura_lot_id ON lectura_temperatura (lot_id);
 
 CREATE TABLE prediccion (
-	lot_id VARCHAR(30) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
 	prob_rechazo FLOAT NOT NULL, 
 	merma_pct FLOAT NOT NULL, 
 	semaforo VARCHAR(10) NOT NULL, 
 	razones JSON NOT NULL, 
 	variables JSON NOT NULL, 
 	modelo VARCHAR(40) NOT NULL, 
-	fecha_calculo TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha_calculo TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (lot_id), 
 	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
 );
@@ -129,17 +141,67 @@ CREATE TABLE prediccion (
 CREATE INDEX ix_prediccion_prob_rechazo ON prediccion (prob_rechazo);
 CREATE INDEX ix_prediccion_semaforo ON prediccion (semaforo);
 
+CREATE TABLE referencia_local (
+	id SERIAL NOT NULL, 
+	codigo_local VARCHAR(40) NOT NULL, 
+	fuente VARCHAR(10) NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
+	aprobado_por VARCHAR(40) NOT NULL, 
+	aprobado_en TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_referencia_codigo_fuente UNIQUE (codigo_local, fuente), 
+	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
+);
+
+CREATE INDEX ix_referencia_local_lot_id ON referencia_local (lot_id);
+CREATE INDEX ix_referencia_local_codigo_local ON referencia_local (codigo_local);
+
+CREATE TABLE resultado_calidad (
+	qa_id SERIAL NOT NULL, 
+	lot_id VARCHAR(40) NOT NULL, 
+	estado VARCHAR(12) NOT NULL, 
+	version INTEGER NOT NULL, 
+	decidido_en TIMESTAMP WITH TIME ZONE, 
+	decidido_por VARCHAR(40), 
+	decidido_rol VARCHAR(20), 
+	brix FLOAT, 
+	firmeza FLOAT, 
+	observacion VARCHAR(300), 
+	PRIMARY KEY (qa_id), 
+	CONSTRAINT uq_calidad_lote_version UNIQUE (lot_id, version), 
+	FOREIGN KEY(lot_id) REFERENCES lote (lot_id)
+);
+
+CREATE INDEX ix_resultado_calidad_estado ON resultado_calidad (estado);
+CREATE INDEX ix_resultado_calidad_lot_id ON resultado_calidad (lot_id);
+
 CREATE TABLE decision_calidad (
 	id SERIAL NOT NULL, 
 	alerta_id INTEGER NOT NULL, 
 	usuario VARCHAR(40) NOT NULL, 
 	decision VARCHAR(10) NOT NULL, 
 	comentario TEXT, 
-	fecha TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecha TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(alerta_id) REFERENCES alerta (alerta_id), 
 	FOREIGN KEY(usuario) REFERENCES usuario (usuario)
 );
 
 CREATE INDEX ix_decision_calidad_alerta_id ON decision_calidad (alerta_id);
+
+CREATE TABLE genealogia_lote (
+	id SERIAL NOT NULL, 
+	padre VARCHAR(40) NOT NULL, 
+	hijo VARCHAR(40) NOT NULL, 
+	tipo VARCHAR(10) NOT NULL, 
+	event_id VARCHAR(50), 
+	kg_aportado FLOAT, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(padre) REFERENCES lote (lot_id), 
+	FOREIGN KEY(hijo) REFERENCES lote (lot_id), 
+	FOREIGN KEY(event_id) REFERENCES evento_lote (event_id)
+);
+
+CREATE INDEX ix_genealogia_lote_padre ON genealogia_lote (padre);
+CREATE INDEX ix_genealogia_lote_hijo ON genealogia_lote (hijo);
 

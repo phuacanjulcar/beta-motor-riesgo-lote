@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, fecha, pct } from "../api";
+import { api, fecha, pct, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { ETAPAS } from "../components/Etapas";
 
 interface Resumen { total: number; etapas: { etapa: string; nombre: string; total: number }[] }
 interface Item {
-  lot_id: string; tipo: string; fundo: string; origen: string; destino: string; ultimo_evento: string | null;
+  lot_id: string; alias_id: string | null; tipo: string; fundo: string; origen: string; destino: string; ultimo_evento: string | null;
   semaforo: string | null; prob_rechazo: number | null;
 }
 interface Pagina { etapa: string; nombre: string; total: number; page: number; size: number; items: Item[] }
@@ -115,7 +115,7 @@ export default function MapaEtapas() {
                 {lista.items.map((l) => (
                   <tr key={l.lot_id} className="hover:bg-hoja-50">
                     <td className="whitespace-nowrap px-4 py-2">
-                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline">{l.lot_id}</Link>
+                      <Link to={`/lotes/${l.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={l.lot_id}>{etiqueta(l)}</Link>
                     </td>
                     <td className="px-4 py-2">{TIPO[l.tipo] ?? l.tipo}</td>
                     <td className="px-4 py-2 text-slate-700">{l.origen} → {l.destino}</td>

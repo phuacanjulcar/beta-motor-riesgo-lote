@@ -6,6 +6,8 @@ COPY api/requirements.txt api/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --default-timeout=300 --retries 10 -r api/requirements.txt
 COPY api api
+COPY alembic alembic
+COPY alembic.ini alembic.ini
 COPY data data
 COPY ml ml
 ENV PYTHONUNBUFFERED=1

@@ -27,12 +27,12 @@ def marcar_lecturas(lec: pd.DataFrame) -> pd.DataFrame:
 
 
 def cargar(engine):
-    lotes = pd.read_sql("SELECT lot_id, tipo, fundo, fecha_hora, resultado_rechazo, merma_real_pct FROM lote", engine)
+    lotes = pd.read_sql("SELECT lot_id, tipo, fundo, fecha_creacion AS fecha_hora, resultado_rechazo, merma_real_pct FROM lote", engine)
     gen = pd.read_sql("SELECT padre, hijo, tipo FROM genealogia_lote", engine)
-    ev = pd.read_sql("SELECT lot_id, etapa, fecha_hora FROM evento_lote WHERE etapa IN ('E1','E6')", engine)
+    ev = pd.read_sql("SELECT lot_id, etapa, ocurrido_en AS fecha_hora FROM evento_lote WHERE etapa IN ('E1','E6')", engine)
     lec = pd.read_sql("SELECT lot_id, equipo, punto, valor, fecha_hora, estado FROM lectura_temperatura", engine)
     for df in (lotes, ev, lec):
-        df["fecha_hora"] = pd.to_datetime(df["fecha_hora"])
+        df["fecha_hora"] = pd.to_datetime(df["fecha_hora"], utc=True)  # siempre con zona (UTC), venga de PostgreSQL o SQLite
     return lotes, gen, ev, lec
 
 

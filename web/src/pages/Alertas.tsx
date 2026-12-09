@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, fecha, Sesion } from "../api";
+import { api, fecha, Sesion, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { EtapaChip } from "../components/Etapas";
 
 interface Decision { usuario: string; decision: string; comentario: string | null; fecha: string }
 interface Alerta {
-  alerta_id: number; lot_id: string; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string;
+  alerta_id: number; lot_id: string; alias_id: string | null; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string;
   decision: Decision | null; fundo: string; etapa_actual: string; destino: string; semaforo: string | null;
 }
 interface Pagina { total: number; page: number; size: number; items: Alerta[]; conteo: Record<string, number> }
@@ -50,12 +50,12 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
 
   async function decidir(a: Alerta, decision: "CONFIRMA" | "DESCARTA") {
     const accion = decision === "CONFIRMA" ? "confirmar" : "descartar";
-    if (!window.confirm(`¿Seguro que desea ${accion} la alerta del lote ${a.lot_id}? Quedará registrado con su usuario y la hora, y no se puede cambiar.`)) return;
+    if (!window.confirm(`¿Seguro que desea ${accion} la alerta del lote ${etiqueta(a)}? Quedará registrado con su usuario y la hora, y no se puede cambiar.`)) return;
     setEnviando(a.alerta_id);
     setError("");
     try {
       await api(`/alertas/${a.alerta_id}/decision`, { method: "POST", body: JSON.stringify({ decision, comentario: comentario[a.alerta_id] || null }) });
-      setAviso(`Alerta del lote ${a.lot_id} ${decision === "CONFIRMA" ? "confirmada" : "descartada"}.`);
+      setAviso(`Alerta del lote ${etiqueta(a)} ${decision === "CONFIRMA" ? "confirmada" : "descartada"}.`);
       await cargar();
     } catch (e) {
       setError((e as Error).message);
@@ -119,7 +119,7 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
                   <span className={`rounded px-2 py-0.5 text-xs font-bold ${dato ? "bg-arandano-600/10 text-arandano-700" : "bg-rojo-bg text-rojo-fg"}`}>
                     {dato ? "Dato no confiable · " : ""}{TIPO[a.tipo] ?? a.tipo}
                   </span>
-                  <Link to={`/lotes/${a.lot_id}`} className="font-semibold text-arandano-700 hover:underline">{a.lot_id}</Link>
+                  <Link to={`/lotes/${a.lot_id}`} className="font-semibold text-arandano-700 hover:underline" title={a.lot_id}>{etiqueta(a)}</Link>
                   {a.semaforo && <Semaforo valor={a.semaforo} />}
                   <EtapaChip etapa={a.etapa_actual} />
                   <span className="text-xs text-slate-500">{a.fundo} → {a.destino.split(",")[0]}</span>
@@ -135,7 +135,7 @@ export default function Alertas({ sesion }: { sesion: Sesion }) {
                 ) : esCalidad && a.estado === "ABIERTA" ? (
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <input className="campo flex-1" placeholder="Comentario (opcional)" value={comentario[a.alerta_id] ?? ""}
-                      onChange={(e) => setComentario({ ...comentario, [a.alerta_id]: e.target.value })} aria-label={`Comentario para ${a.lot_id}`} />
+                      onChange={(e) => setComentario({ ...comentario, [a.alerta_id]: e.target.value })} aria-label={`Comentario para ${etiqueta(a)}`} />
                     <button className="btn-primario" disabled={enviando === a.alerta_id} onClick={() => decidir(a, "CONFIRMA")}>Confirmar</button>
                     <button className="btn-sec" disabled={enviando === a.alerta_id} onClick={() => decidir(a, "DESCARTA")}>Descartar</button>
                   </div>

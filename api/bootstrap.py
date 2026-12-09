@@ -3,7 +3,9 @@ import hashlib
 import os
 import time
 
-from sqlalchemy import func, select, text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import func, inspect, select, text
 
 from api.db import SessionLocal, engine
 from api.models import Base, Lote, ModeloVersion, Usuario
@@ -34,12 +36,33 @@ def esperar_bd(intentos=30):
     raise RuntimeError("No se pudo conectar a la base de datos")
 
 
+def migrar():
+    """Lleva el esquema a la última migración de Alembic.
+
+    - PostgreSQL vacío: aplica las migraciones.
+    - PostgreSQL creado por db/schema.sql (que se genera desde los mismos modelos): solo marca la versión (stamp).
+    - SQLite (pruebas y desarrollo local): crea las tablas desde los modelos y marca la versión.
+    """
+    cfg = Config("alembic.ini")
+    tablas = set(inspect(engine).get_table_names())
+    if engine.dialect.name == "sqlite":
+        Base.metadata.create_all(engine)
+        if "alembic_version" not in tablas:
+            command.stamp(cfg, "head")
+    elif "alembic_version" in tablas:
+        command.upgrade(cfg, "head")
+    elif "lote" in tablas:
+        command.stamp(cfg, "head")
+    else:
+        command.upgrade(cfg, "head")
+
+
 def preparar():
     from data.sintetico import generar
     from ml.modelo import recalcular
 
     esperar_bd()
-    Base.metadata.create_all(engine)
+    migrar()
     with SessionLocal() as s:
         if not s.scalar(select(func.count()).select_from(Usuario)):
             s.add_all([Usuario(usuario=u, nombre=n, rol=r, password_hash=hash_password("demo123")) for u, n, r in USUARIOS])

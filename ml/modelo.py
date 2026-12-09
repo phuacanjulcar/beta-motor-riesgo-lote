@@ -1,6 +1,5 @@
 """Entrenamiento, comparación de modelos, explicación SHAP y guardado de predicciones."""
 from collections import Counter
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -14,6 +13,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
 from api.models import Alerta, DecisionCalidad, ModeloVersion, Prediccion
+from api.tiempo import ahora_utc
 from ml import anomalias
 from ml.features import FEATURES, cargar, marcar_lecturas, variables_pallet
 
@@ -115,7 +115,7 @@ def recalcular(session: Session) -> dict:
         Xs_tr = scaler.transform(Xtr)
         sv = shap.LinearExplainer(lr, Xs_tr).shap_values(scaler.transform(X))
 
-    ahora = datetime.now()
+    ahora = ahora_utc()
     ahora_datos = lec["fecha_hora"].max().to_pydatetime()  # "ahora" de la demo según los datos
     filas = []
     for i, r in df.iterrows():

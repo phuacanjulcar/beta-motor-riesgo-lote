@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
-import { api, fecha, pct, Sesion } from "../api";
+import { api, fecha, pct, Sesion, etiqueta } from "../api";
 import Semaforo from "../components/Semaforo";
 import { IndicadorEtapa, OrigenDestino } from "../components/Etapas";
 
 interface LoteMini {
-  lot_id: string; tipo: string; fundo: string; variedad: string; fecha_hora: string; kg: number | null;
+  lot_id: string; alias_id: string | null; codigo_local: string | null; tipo: string; fundo: string; variedad: string; fecha_hora: string; kg: number | null;
   origen: string; destino: string; etapa_actual: string; despachado: boolean;
 }
 interface Razon { texto: string; efecto: "sube" | "baja" | "info" }
 interface EtapaT {
   etapa: string; nombre: string; estado: "hecha" | "actual" | "pendiente"; fecha_hora: string | null;
-  eventos: { lot_id: string; fecha_hora: string; detalle: string }[];
+  eventos: { lot_id: string; alias_id: string | null; fecha_hora: string; detalle: string; rol: string | null; fuente: string | null }[];
 }
 interface Decision { usuario: string; decision: string; comentario: string | null; fecha: string }
 interface AlertaT { alerta_id: number; tipo: string; origen: string; descripcion: string; fecha_hora: string; estado: string; decision: Decision | null }
@@ -65,7 +65,7 @@ function ListaEtapas({ etapas }: { etapas: EtapaT[] }) {
               <div className="text-xs text-slate-500">Pendiente</div>
             ) : (
               e.eventos.map((ev) => (
-                <div key={ev.lot_id} className="text-xs text-slate-500">{fecha(ev.fecha_hora)} · {ev.lot_id} · {ev.detalle}</div>
+                <div key={ev.lot_id} className="text-xs text-slate-500">{fecha(ev.fecha_hora)} · {ev.alias_id ?? ev.lot_id} · {ev.detalle}{ev.rol ? ` · ${ev.rol}` : ""}{ev.fuente ? ` · ${ev.fuente}` : ""}</div>
               ))
             )}
           </li>
@@ -81,10 +81,11 @@ function Cabecera({ d, children }: { d: DetalleT; children?: React.ReactNode }) 
     <div className="space-y-2">
       <Link to="/lotes" className="text-sm text-arandano-700 hover:underline">← Lotes</Link>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold text-tinta">{d.lote.lot_id}</h1>
+        <h1 className="text-2xl font-bold text-tinta">{etiqueta(d.lote)}</h1>
         {children}
       </div>
       <p className="text-sm text-slate-500">{tipo} · {d.lote.variedad} · registrado {fecha(d.lote.fecha_hora)}</p>
+      <p className="break-all font-mono text-xs text-slate-400">lot_id {d.lote.lot_id}{d.lote.codigo_local ? ` · código local ${d.lote.codigo_local}` : ""}</p>
       <OrigenDestino origen={d.lote.origen} destino={d.lote.destino} />
     </div>
   );
@@ -237,12 +238,12 @@ export default function Detalle({ sesion }: { sesion: Sesion }) {
         <h2 className="font-bold text-tinta">Genealogía: lote → pallet → cajas → contenedor</h2>
         <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-stretch">
           <div className="space-y-2">
-            {g.cosechas.map((c) => <Nodo key={c.lot_id} titulo="Lote cosecha" id={c.lot_id} sub={`${c.fundo} · ${c.kg ?? "—"} kg`} />)}
+            {g.cosechas.map((c) => <Nodo key={c.lot_id} titulo="Lote cosecha" id={etiqueta(c)} sub={`${c.fundo} · ${c.kg ?? "—"} kg`} />)}
           </div>
           <Flecha />
-          {g.proceso && <Nodo titulo="Lote proceso (merge)" id={g.proceso.lot_id} sub={fecha(g.proceso.fecha_hora)} />}
+          {g.proceso && <Nodo titulo="Lote proceso (merge)" id={etiqueta(g.proceso)} sub={fecha(g.proceso.fecha_hora)} />}
           <Flecha />
-          <Nodo titulo="Pallet (split)" id={g.pallet!.lot_id} sub={`Semáforo ${p.semaforo}`} activo />
+          <Nodo titulo="Pallet (split)" id={etiqueta(g.pallet!)} sub={`Semáforo ${p.semaforo}`} activo />
           <Flecha />
           <div className="rounded-lg border border-hoja-100 bg-white px-3 py-2 md:max-w-xs">
             <div className="etiqueta">{g.cajas.length} cajas (heredan el semáforo)</div>
